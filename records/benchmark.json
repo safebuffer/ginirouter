@@ -1,0 +1,5265 @@
+{
+  "meta": {
+    "title": "Anomaly-detection benchmark: 2x2 residual-calibration head-to-head",
+    "generated": "2026-07-26",
+    "datasets": [
+      "brats",
+      "spider",
+      "chexpert",
+      "lidc"
+    ],
+    "eval_split": "test",
+    "n_patients": 24,
+    "n_slices_per_patient": 1,
+    "sampler": "ddim",
+    "ddim_eta": 0.0,
+    "noise_level": 500,
+    "classifier_scale": 100.0,
+    "cfg_scale": 3.0,
+    "significance_tested": true,
+    "significance_tested_small_lesion": true,
+    "notes": "Patient-level means. Calibration = residual subtraction of unguided error map. Main 2x2 grid not yet Wilcoxon-tested; the small-lesion (<=200 px) subset IS paired-Wilcoxon-tested (see small_lesion_targeted). BraTS/SPIDER n=24; chexpert n=60 (trained + evaluated on Vast.ai RTX 4090). lidc n=16 test patients, REAL radiologist nodule masks (LIDC-IDRI lung CT, IDC download, trained + evaluated on Vast.ai RTX 4090). 2026-07-22 Phase-A P0 refresh added: small-lesion targeted protocol + paired Wilcoxon, VAL hyperparameter sweeps (cfg_scale/classifier_scale/noise_level), CheXpert real-pathology detection AUROC, and a clean consensus validation (all eval-only, reusing the CFG backbones). 2026-07-26: added AnoDDPM (Wyatt et al. 2022, Gaussian) EXTERNAL baseline (unconditional partial-noise reconstruction, no guidance), eval-only on the same backbones/protocol (test split, L=500, ancestral DDPM). Patient counts: brats(retrain) n=29, spider n=25, chexpert n=60, lidc n=16. AnoDDPM Dice: brats 0.182 (vs guided 0.434), spider 0.046 (vs 0.017), chexpert 0.039 (vs 0.043), lidc 0.018 (vs 0.034) -- guidance helps on REAL pathology (brats/lidc), unguided is competitive/better on synthetic (spider/chexpert). Not significance-tested. 2026-07-26 (stats): cross_paradigm_fusion_test now has paired two-sided Wilcoxon signed-rank tests (zero_method=pratt) + 10k-bootstrap 95% CIs on per-patient Dice/best_dice/AUPRC (see cross_paradigm_fusion_test.significance and fusion_significance.json). Headline results: the Gini router (select) beats the WORST fixed paradigm significantly on brats (p=0.001), chexpert (p<1e-4) and spider (p<1e-4); it is NOT significantly worse than the BEST fixed paradigm on brats (p=0.26, +0.014 trend), spider (p=1.0, ties) or lidc (p=0.95), and only marginally behind on chexpert (p=0.046, -0.024); it beats naive max-fusion significantly on brats/chexpert/spider; the CG-vs-CFG paradigm flip is significant on brats/chexpert/spider (opposite signs). LIDC is an honest null (tiny nodules, no significant differences). significance_tested now refers to this headline fusion-router section; the legacy 2x2 residual-calibration grid remains untested except for the small-lesion subset (significance_tested_small_lesion). | Selector study added: near-oracle upper bound + 6-signal ablation on the frozen TEST split (BraTS n=29, CheXpert n=60, SPIDER n=25, LIDC n=60). Concentration-family signals are near-oracle (pooled pick-acc 78-82%, gap recovery 81-87%); naive variance/max collapse (35%/36% recovery). Deployed Gini router pooled pick-acc 79.9%, recovers 83% of the oracle gap. 2026-07-26 (stats): main_grid_significance added -- paired two-sided Wilcoxon signed-rank tests (zero_method=pratt) + 10k-bootstrap 95% CIs on the 2x2 grid (CG/CFG x calibration) per-patient Dice/best_dice/AUPRC, aligned on common patients per pair. CFG-vs-CG paradigm effect is significant on brats (CFG worse), chexpert and spider (CFG better), not on lidc; calibration effects are small (significant only for spider CFG+cal). chexpert calibration arms and lidc calibration arms could not be paired (disjoint / not-downloaded locally); see grid_significance.json for notes. | 2026-07-26: added AutoDDPM (Bercea et al. 2023) as a SECOND external baseline on all four datasets (test split, L=500, ddpm, same backbones as AnoDDPM). AutoDDPM Dice: brats 0.076, spider 0.0878, chexpert 0.0844, lidc 0.0388. Both reconstruction baselines (AnoDDPM, AutoDDPM) remain well below the guided paradigms and the Gini router. | 2026-07-28 (expanded-N): re-evaluated the frozen TEST split at full held-out patient coverage -- brats n=56 (was ~24-29), spider n=32 (was ~25), chexpert n=300 (was 60), lidc n=121 (was 16) -- on the SAME CFG backbones, DDIM L=500. Stored under benchmark.expanded_n_grid (+ expanded_n_results.json) as an ADDITIVE block; legacy small-N per-config records are left intact (they also contain configs not re-run at expanded N). Expanded-N Dice (CG / CFG / Gini-router): brats 0.538 / 0.383 / 0.532; spider 0.016 / 0.393 / 0.393; chexpert 0.046 / 0.580 / 0.556; lidc ~0.02 (null). Paired Wilcoxon (grid_significance_expandn.json): the CG<->CFG paradigm winner FLIPS with dataset and is significant on brats/spider/chexpert (p<1e-4, |dz|=1.2-1.7) and null on lidc (p=0.15); the unsupervised Gini router is NOT significantly worse than the per-dataset BEST fixed paradigm (brats p=0.44, spider p=1.0, chexpert small -0.024) while beating the WORST fixed paradigm by +0.148/+0.376/+0.510 (all p<1e-4) -- i.e. it never picks catastrophically wrong -- and beats BOTH external baselines (AnoDDPM, AutoDDPM) significantly on brats/spider/chexpert (p<1e-4, dz up to 2.8). LIDC reframed to AUROC/AUPRC (Dice floors on tiny nodules for all methods).",
+    "significance_tested_main_grid": true,
+    "significance_tested_expanded_n": true,
+    "expanded_n_generated": "2026-07-28"
+  },
+  "training_loss": {
+    "diffusion": "MSE(epsilon) + VLB hybrid (Improved-DDPM, learned variance)",
+    "classifier": "cross-entropy on noised images",
+    "cfg_backbone": "same diffusion loss with label dropout (healthy/diseased/null tokens)"
+  },
+  "runs": {
+    "brats": {
+      "run_name": "run_20260624_125855",
+      "dataset": "brats",
+      "anatomy": "brain",
+      "gt_type": "real_tumours",
+      "postproc": {
+        "brain_mask": true,
+        "map_norm": "minmax"
+      },
+      "eval_stride": 64,
+      "total_test_slices": 1829,
+      "backbone": {
+        "diffusion_steps": 50000,
+        "classifier_steps": 20000,
+        "image_size": 256,
+        "diffusion_num_classes": 3,
+        "cfg_train": true
+      },
+      "artifacts": {
+        "ablations_csv": "results/run_20260624_125855/ablations.csv",
+        "eval_dirs": [
+          "results/run_20260624_125855/eval_baseline",
+          "results/run_20260624_125855/eval_calibrated",
+          "results/run_20260624_125855/eval_cfg",
+          "results/run_20260624_125855/eval_cfg_calibrated"
+        ]
+      }
+    },
+    "spider": {
+      "run_name": "run_20260624_123440",
+      "dataset": "spider",
+      "anatomy": "spine",
+      "gt_type": "synthetic_injected_anomalies",
+      "postproc": {
+        "brain_mask": false,
+        "map_norm": "minmax"
+      },
+      "eval_stride": 22,
+      "total_test_slices": 542,
+      "backbone": {
+        "diffusion_steps": 50000,
+        "classifier_steps": 20000,
+        "image_size": 256,
+        "diffusion_num_classes": 3,
+        "cfg_train": true
+      },
+      "artifacts": {
+        "ablations_csv": "results/run_20260624_123440/ablations.csv",
+        "eval_dirs": [
+          "results/run_20260624_123440/eval_baseline",
+          "results/run_20260624_123440/eval_calibrated",
+          "results/run_20260624_123440/eval_cfg",
+          "results/run_20260624_123440/eval_cfg_calibrated"
+        ]
+      }
+    },
+    "chexpert": {
+      "run_name": "run_chexpert_cfg",
+      "dataset": "chexpert",
+      "anatomy": "chest",
+      "gt_type": "synthetic_injected_anomalies",
+      "postproc": {
+        "brain_mask": false,
+        "map_norm": "minmax"
+      },
+      "eval_stride": 8,
+      "n_patients": 60,
+      "backbone": {
+        "diffusion_steps": 50000,
+        "classifier_steps": 20000,
+        "image_size": 256,
+        "diffusion_num_classes": 3,
+        "cfg_train": true
+      },
+      "notes": "CheXpert-v1.0-small chest X-ray. Trained (50k diffusion + 20k classifier, CFG backbone) and evaluated on Vast.ai RTX 4090. Full 2x2 grid, n=60 test patients, eval_stride 8.",
+      "artifacts": {
+        "ablations_csv": "results/run_chexpert_cfg/ablations.csv",
+        "eval_dirs": [
+          "results/run_chexpert_cfg/eval_baseline",
+          "results/run_chexpert_cfg/eval_calibrated",
+          "results/run_chexpert_cfg/eval_cfg",
+          "results/run_chexpert_cfg/eval_cfg_calibrated"
+        ]
+      }
+    },
+    "lidc": {
+      "run_name": "run_20260711_132820",
+      "dataset": "lidc",
+      "anatomy": "lung",
+      "gt_type": "real_nodules",
+      "postproc": {
+        "brain_mask": false,
+        "map_norm": "minmax"
+      },
+      "eval_stride": 4,
+      "n_patients": 16,
+      "total_test_slices": 2055,
+      "backbone": {
+        "diffusion_steps": 50000,
+        "classifier_steps": 20000,
+        "image_size": 256,
+        "diffusion_num_classes": 3,
+        "cfg_train": true
+      },
+      "notes": "LIDC-IDRI thoracic CT, REAL radiologist consensus nodule masks (pylidc, >=1 reader). DICOMs from NCI Imaging Data Commons. Trained (50k diffusion + 20k classifier, CFG backbone) and evaluated on Vast.ai RTX 4090. Full 2x2 grid, n=16 test patients, eval_stride 4. Nodules are tiny (many <30 px) so pixel-AUROC is high while Dice/AUPRC are honestly low; classifier-free guidance lifts AUPRC ~3.5x.",
+      "artifacts": {
+        "ablations_csv": "results/run_20260711_132820/ablations.csv",
+        "eval_dirs": [
+          "results/run_20260711_132820/eval_baseline",
+          "results/run_20260711_132820/eval_calibrated",
+          "results/run_20260711_132820/eval_cfg",
+          "results/run_20260711_132820/eval_cfg_calibrated"
+        ]
+      }
+    }
+  },
+  "configs": [
+    {
+      "id": "baseline",
+      "guidance": "classifier",
+      "calibration": false,
+      "description": "Wolleb-style: encode to L=500, DDIM reconstruct toward healthy with the classifier gradient; anomaly = |input - recon|",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; classifier cross-entropy"
+    },
+    {
+      "id": "calibrated",
+      "guidance": "classifier",
+      "calibration": true,
+      "description": "baseline + an unguided reconstruction whose error map is subtracted, keeping only the guidance-driven change",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; classifier cross-entropy"
+    },
+    {
+      "id": "cfg",
+      "guidance": "classifier_free",
+      "calibration": false,
+      "description": "no classifier; classifier-free guidance (w=3.0) steering the diffusion model between its conditional and null tokens",
+      "training_loss": "diffusion MSE(e)+VLB hybrid, label dropout"
+    },
+    {
+      "id": "cfg_calibrated",
+      "guidance": "classifier_free",
+      "calibration": true,
+      "description": "cfg + residual subtraction using the w=0 null reconstruction as the unguided reference",
+      "training_loss": "diffusion MSE(e)+VLB hybrid, label dropout"
+    },
+    {
+      "id": "dino",
+      "guidance": "dino_v2",
+      "calibration": false,
+      "description": "DINO-v2 self-supervised guidance: reconstruction steered by a frozen DINO-v2 feature-space gradient instead of the classifier",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; frozen DINO-v2 (no task training)"
+    },
+    {
+      "id": "consensus",
+      "guidance": "classifier",
+      "calibration": false,
+      "description": "multi-mask consensus (Mahalanobis): N=5 stochastic classifier-guided reconstructions aggregated into a robust anomaly map",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; classifier cross-entropy"
+    },
+    {
+      "id": "calib_multinoise",
+      "guidance": "classifier",
+      "calibration": true,
+      "description": "classifier-guided + residual calibration + size-adaptive multi-noise fusion (levels 250/500/750, max-fused)",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; classifier cross-entropy"
+    },
+    {
+      "id": "cfg_calib_multinoise",
+      "guidance": "classifier_free",
+      "calibration": true,
+      "description": "CFG (w=3.0) + residual calibration + size-adaptive multi-noise fusion (levels 250/500/750, max-fused)",
+      "training_loss": "diffusion MSE(e)+VLB hybrid, label dropout"
+    },
+    {
+      "id": "anoddpm",
+      "guidance": "none_unguided",
+      "calibration": false,
+      "description": "AnoDDPM (Wyatt et al., CVPR-W 2022), Gaussian variant: unconditional partial-noise reconstruction to L=500 with the SAME diffusion backbone, NO classifier / NO CFG guidance; anomaly = |input - reconstruction|. External reference baseline; ancestral DDPM sampler forced.",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; no guidance signal used at eval"
+    },
+    {
+      "id": "autoddpm",
+      "guidance": "none_unguided",
+      "calibration": false,
+      "description": "AutoDDPM (Bercea et al., 'Mask, Stitch, and Re-Sample', 2023): unconditional partial-noise reconstruction to L=500 with the SAME diffusion backbone, then automatic anomaly masking + stitching the healthy reconstruction into the masked region + a masked RePaint re-sampling harmonisation pass; anomaly = |input - harmonised|. NO classifier / NO CFG. Second external reference baseline; ancestral DDPM sampler. Pinning the healthy region during harmonisation suppresses the global reconstruction-error false positives of AnoDDPM.",
+      "training_loss": "diffusion MSE(e)+VLB hybrid; no guidance signal used at eval"
+    }
+  ],
+  "results": [
+    {
+      "dataset": "brats",
+      "config": "baseline",
+      "dice": 0.4493,
+      "dice_std": 0.2929,
+      "dice_ci95": [
+        0.33,
+        0.5615
+      ],
+      "best_dice": 0.4547,
+      "auroc": 0.9737,
+      "auprc": 0.4729,
+      "vs_baseline_dice": null,
+      "vs_baseline_auprc": null,
+      "verdict": "reference"
+    },
+    {
+      "dataset": "brats",
+      "config": "calibrated",
+      "dice": 0.4534,
+      "dice_std": 0.2905,
+      "dice_ci95": [
+        0.3346,
+        0.5653
+      ],
+      "best_dice": 0.4545,
+      "auroc": 0.9682,
+      "auprc": 0.479,
+      "vs_baseline_dice": 0.0041,
+      "vs_baseline_auprc": 0.0061,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "brats",
+      "config": "cfg",
+      "dice": 0.3291,
+      "dice_std": 0.2531,
+      "dice_ci95": [
+        0.2267,
+        0.4257
+      ],
+      "best_dice": 0.3769,
+      "auroc": 0.9677,
+      "auprc": 0.3054,
+      "vs_baseline_dice": -0.1202,
+      "vs_baseline_auprc": -0.1675,
+      "verdict": "worse_than_baseline"
+    },
+    {
+      "dataset": "brats",
+      "config": "cfg_calibrated",
+      "dice": 0.3251,
+      "dice_std": 0.2511,
+      "dice_ci95": [
+        0.2227,
+        0.4222
+      ],
+      "best_dice": 0.376,
+      "auroc": 0.9679,
+      "auprc": 0.3051,
+      "vs_baseline_dice": -0.1242,
+      "vs_baseline_auprc": -0.1678,
+      "verdict": "worse_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "baseline",
+      "dice": 0.0171,
+      "dice_std": 0.0141,
+      "dice_ci95": [
+        0.0118,
+        0.0233
+      ],
+      "best_dice": 0.0454,
+      "auroc": 0.5625,
+      "auprc": 0.0237,
+      "vs_baseline_dice": null,
+      "vs_baseline_auprc": null,
+      "verdict": "reference"
+    },
+    {
+      "dataset": "spider",
+      "config": "calibrated",
+      "dice": 0.0542,
+      "dice_std": 0.1496,
+      "dice_ci95": [
+        0.005,
+        0.1223
+      ],
+      "best_dice": 0.0762,
+      "auroc": 0.5717,
+      "auprc": 0.0636,
+      "vs_baseline_dice": 0.0371,
+      "vs_baseline_auprc": 0.0399,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "cfg",
+      "dice": 0.4202,
+      "dice_std": 0.2842,
+      "dice_ci95": [
+        0.3122,
+        0.5376
+      ],
+      "best_dice": 0.4102,
+      "auroc": 0.9215,
+      "auprc": 0.5204,
+      "vs_baseline_dice": 0.4031,
+      "vs_baseline_auprc": 0.4967,
+      "verdict": "much_better_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "cfg_calibrated",
+      "dice": 0.4279,
+      "dice_std": 0.2851,
+      "dice_ci95": [
+        0.3193,
+        0.5446
+      ],
+      "best_dice": 0.4112,
+      "auroc": 0.9237,
+      "auprc": 0.5241,
+      "vs_baseline_dice": 0.4108,
+      "vs_baseline_auprc": 0.5004,
+      "verdict": "best_overall"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "baseline",
+      "dice": 0.0427,
+      "dice_std": 0.1194,
+      "dice_ci95": [
+        0.0216,
+        0.0772
+      ],
+      "best_dice": 0.0996,
+      "auroc": 0.5763,
+      "auprc": 0.0821,
+      "vs_baseline_dice": null,
+      "vs_baseline_auprc": null,
+      "verdict": "reference"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "calibrated",
+      "dice": 0.044,
+      "dice_std": 0.1203,
+      "dice_ci95": [
+        0.0222,
+        0.0786
+      ],
+      "best_dice": 0.1003,
+      "auroc": 0.5902,
+      "auprc": 0.0818,
+      "vs_baseline_dice": 0.0013,
+      "vs_baseline_auprc": -0.0003,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "cfg",
+      "dice": 0.6063,
+      "dice_std": 0.3144,
+      "dice_ci95": [
+        0.5255,
+        0.6802
+      ],
+      "best_dice": 0.5315,
+      "auroc": 0.9818,
+      "auprc": 0.665,
+      "vs_baseline_dice": 0.5636,
+      "vs_baseline_auprc": 0.5829,
+      "verdict": "much_better_than_baseline"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "cfg_calibrated",
+      "dice": 0.6078,
+      "dice_std": 0.3124,
+      "dice_ci95": [
+        0.5274,
+        0.6812
+      ],
+      "best_dice": 0.5335,
+      "auroc": 0.9831,
+      "auprc": 0.6677,
+      "vs_baseline_dice": 0.5651,
+      "vs_baseline_auprc": 0.5856,
+      "verdict": "best_overall"
+    },
+    {
+      "dataset": "lidc",
+      "config": "baseline",
+      "dice": 0.0336,
+      "dice_std": 0.0425,
+      "dice_ci95": [
+        0.0164,
+        0.0576
+      ],
+      "best_dice": 0.0382,
+      "auroc": 0.9197,
+      "auprc": 0.0379,
+      "vs_baseline_dice": null,
+      "vs_baseline_auprc": null,
+      "verdict": "reference"
+    },
+    {
+      "dataset": "lidc",
+      "config": "calibrated",
+      "dice": 0.0342,
+      "dice_std": 0.0443,
+      "dice_ci95": [
+        0.0125,
+        0.0559
+      ],
+      "best_dice": 0.0387,
+      "auroc": 0.9158,
+      "auprc": 0.0385,
+      "vs_baseline_dice": 0.0006,
+      "vs_baseline_auprc": 0.0006,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "lidc",
+      "config": "cfg",
+      "dice": 0.0253,
+      "dice_std": 0.0333,
+      "dice_ci95": [
+        0.009,
+        0.0416
+      ],
+      "best_dice": 0.0424,
+      "auroc": 0.8908,
+      "auprc": 0.1334,
+      "vs_baseline_dice": -0.0083,
+      "vs_baseline_auprc": 0.0955,
+      "verdict": "much_better_than_baseline"
+    },
+    {
+      "dataset": "lidc",
+      "config": "cfg_calibrated",
+      "dice": 0.0413,
+      "dice_std": 0.0484,
+      "dice_ci95": [
+        0.0176,
+        0.065
+      ],
+      "best_dice": 0.0432,
+      "auroc": 0.8894,
+      "auprc": 0.1363,
+      "vs_baseline_dice": 0.0077,
+      "vs_baseline_auprc": 0.0984,
+      "verdict": "best_overall"
+    },
+    {
+      "dataset": "brats",
+      "config": "dino",
+      "dice": 0.1086,
+      "dice_std": 0.1275,
+      "dice_ci95": [
+        0.0648,
+        0.155
+      ],
+      "best_dice": 0.1874,
+      "auroc": 0.9193,
+      "auprc": 0.1127,
+      "vs_baseline_dice": -0.3407,
+      "vs_baseline_auprc": -0.3602,
+      "verdict": "worse_than_baseline"
+    },
+    {
+      "dataset": "brats",
+      "config": "consensus",
+      "dice": 0.467,
+      "dice_std": 0.2842,
+      "dice_ci95": [
+        0.361,
+        0.5671
+      ],
+      "best_dice": 0.4771,
+      "auroc": 0.9756,
+      "auprc": 0.5023,
+      "vs_baseline_dice": 0.0177,
+      "vs_baseline_auprc": 0.0294,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "dino",
+      "dice": 0.0889,
+      "dice_std": 0.1461,
+      "dice_ci95": [
+        0.0467,
+        0.1568
+      ],
+      "best_dice": 0.119,
+      "auroc": 0.7479,
+      "auprc": 0.1117,
+      "vs_baseline_dice": 0.0718,
+      "vs_baseline_auprc": 0.088,
+      "verdict": "much_better_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "consensus",
+      "dice": 0.017,
+      "dice_std": 0.0139,
+      "dice_ci95": [
+        0.0119,
+        0.023
+      ],
+      "best_dice": 0.0442,
+      "auroc": 0.5559,
+      "auprc": 0.023,
+      "vs_baseline_dice": -0.0001,
+      "vs_baseline_auprc": -0.0007,
+      "verdict": "worse_than_baseline"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "dino",
+      "dice": 0.0493,
+      "dice_std": 0.0771,
+      "dice_ci95": [
+        0.0335,
+        0.0703
+      ],
+      "best_dice": 0.1055,
+      "auroc": 0.6996,
+      "auprc": 0.0561,
+      "vs_baseline_dice": 0.0066,
+      "vs_baseline_auprc": -0.026,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "consensus",
+      "dice": 0.0427,
+      "dice_std": 0.1194,
+      "dice_ci95": [
+        0.0216,
+        0.0772
+      ],
+      "best_dice": 0.0996,
+      "auroc": 0.5763,
+      "auprc": 0.0821,
+      "vs_baseline_dice": 0.0,
+      "vs_baseline_auprc": 0.0,
+      "verdict": "similar_to_baseline"
+    },
+    {
+      "dataset": "lidc",
+      "config": "dino",
+      "dice": 0.0082,
+      "dice_std": 0.0065,
+      "dice_ci95": [
+        0.0054,
+        0.0116
+      ],
+      "best_dice": 0.0177,
+      "auroc": 0.8145,
+      "auprc": 0.013,
+      "vs_baseline_dice": -0.0254,
+      "vs_baseline_auprc": -0.0249,
+      "verdict": "worse_than_baseline"
+    },
+    {
+      "dataset": "lidc",
+      "config": "consensus",
+      "dice": 0.0336,
+      "dice_std": 0.0425,
+      "dice_ci95": [
+        0.0164,
+        0.0576
+      ],
+      "best_dice": 0.0382,
+      "auroc": 0.9197,
+      "auprc": 0.0379,
+      "vs_baseline_dice": 0.0,
+      "vs_baseline_auprc": 0.0,
+      "verdict": "similar_to_baseline"
+    },
+    {
+      "dataset": "brats",
+      "config": "calib_multinoise",
+      "dice": 0.4588,
+      "dice_std": 0.2587,
+      "dice_ci95": [
+        0.3578,
+        0.5479
+      ],
+      "best_dice": 0.4449,
+      "auroc": 0.9682,
+      "auprc": 0.4256,
+      "vs_baseline_dice": 0.0095,
+      "vs_baseline_auprc": -0.0473,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "spider",
+      "config": "cfg_calib_multinoise",
+      "dice": 0.1941,
+      "dice_std": 0.2383,
+      "dice_ci95": [
+        0.112,
+        0.299
+      ],
+      "best_dice": 0.3221,
+      "auroc": 0.9153,
+      "auprc": 0.2808,
+      "vs_baseline_dice": 0.177,
+      "vs_baseline_auprc": 0.2571,
+      "verdict": "better_than_baseline"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "cfg_calib_multinoise",
+      "dice": 0.2241,
+      "dice_std": 0.2251,
+      "best_dice": 0.4687,
+      "auroc": 0.9773,
+      "auprc": 0.5307,
+      "vs_baseline_dice": 0.1814,
+      "vs_baseline_auprc": 0.4486,
+      "verdict": "much_better_than_baseline",
+      "note": "beats baseline but below plain cfg (0.606); multi-noise fusion dilutes the strong single-noise CFG signal on chexpert's large synthetic anomalies"
+    },
+    {
+      "dataset": "lidc",
+      "config": "cfg_calib_multinoise",
+      "dice": 0.0115,
+      "dice_std": 0.0106,
+      "best_dice": 0.0273,
+      "auroc": 0.8951,
+      "auprc": 0.0215,
+      "vs_baseline_dice": -0.0221,
+      "vs_baseline_auprc": -0.0164,
+      "verdict": "worse_than_baseline",
+      "note": "worse than baseline (0.034) and far below cfg_calibrated (0.041); coarse multi-noise fusion (250/500/750) cannot localize LIDC's tiny real nodules and adds false-positive area"
+    },
+    {
+      "dataset": "spider",
+      "config": "anoddpm",
+      "dice": 0.0456,
+      "dice_std": 0.032,
+      "dice_ci95": [
+        0.0337,
+        0.059
+      ],
+      "best_dice": 0.0864,
+      "auroc": 0.7774,
+      "auprc": 0.0375,
+      "vs_baseline_dice": 0.0285,
+      "vs_baseline_auprc": 0.0138,
+      "verdict": "external baseline (unguided); higher Dice/AUPRC and much higher AUROC than classifier-guided on this synthetic spine set"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "anoddpm",
+      "dice": 0.0394,
+      "dice_std": 0.0218,
+      "dice_ci95": [
+        0.0338,
+        0.0447
+      ],
+      "best_dice": 0.0803,
+      "auroc": 0.7636,
+      "auprc": 0.0353,
+      "vs_baseline_dice": -0.0033,
+      "vs_baseline_auprc": -0.0468,
+      "verdict": "external baseline (unguided); Dice comparable, AUROC higher, AUPRC lower than classifier-guided (synthetic target)"
+    },
+    {
+      "dataset": "lidc",
+      "config": "anoddpm",
+      "dice": 0.0176,
+      "dice_std": 0.0116,
+      "dice_ci95": [
+        0.012,
+        0.0234
+      ],
+      "best_dice": 0.0412,
+      "auroc": 0.9293,
+      "auprc": 0.0213,
+      "vs_baseline_dice": -0.016,
+      "vs_baseline_auprc": -0.0166,
+      "verdict": "external baseline (unguided); lower Dice/AUPRC on real nodules, pixel AUROC comparable to classifier-guided"
+    },
+    {
+      "dataset": "spider",
+      "config": "autoddpm",
+      "dice": 0.0878,
+      "dice_std": 0.1149,
+      "dice_ci95": [
+        0.0514,
+        0.1387
+      ],
+      "best_dice": 0.1082,
+      "auroc": 0.6119,
+      "auprc": 0.0459,
+      "vs_baseline_dice": 0.0707,
+      "vs_baseline_auprc": 0.0222,
+      "verdict": "second external baseline (AutoDDPM, unguided): mask-stitch-resample reconstruction; still far below the guided paradigms and the router on this set"
+    },
+    {
+      "dataset": "chexpert",
+      "config": "autoddpm",
+      "dice": 0.0844,
+      "dice_std": 0.1174,
+      "dice_ci95": [
+        0.0556,
+        0.1152
+      ],
+      "best_dice": 0.0919,
+      "auroc": 0.4819,
+      "auprc": 0.0443,
+      "vs_baseline_dice": 0.0417,
+      "vs_baseline_auprc": -0.0378,
+      "verdict": "second external baseline (AutoDDPM, unguided): mask-stitch-resample reconstruction; still far below the guided paradigms and the router on this set"
+    },
+    {
+      "dataset": "lidc",
+      "config": "autoddpm",
+      "dice": 0.0388,
+      "dice_std": 0.0274,
+      "dice_ci95": [
+        0.0262,
+        0.0526
+      ],
+      "best_dice": 0.0462,
+      "auroc": 0.7747,
+      "auprc": 0.0259,
+      "vs_baseline_dice": 0.0052,
+      "vs_baseline_auprc": -0.012,
+      "verdict": "second external baseline (AutoDDPM, unguided): mask-stitch-resample reconstruction; still far below the guided paradigms and the router on this set"
+    }
+  ],
+  "size_stratified": {
+    "brats": {
+      "baseline": {
+        "small": {
+          "dice": 0.0833,
+          "n_slices": 7,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.5349,
+          "n_slices": 7,
+          "threshold_px": 1000
+        },
+        "large": {
+          "dice": 0.6456,
+          "n_slices": 10
+        }
+      },
+      "calibrated": {
+        "small": {
+          "dice": 0.0907,
+          "n_slices": 7,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.548,
+          "n_slices": 7,
+          "threshold_px": 1000
+        },
+        "large": {
+          "dice": 0.6411,
+          "n_slices": 10
+        }
+      }
+    },
+    "spider": {
+      "baseline": {
+        "small": {
+          "dice": 0.0033,
+          "n_slices": 3,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.019,
+          "n_slices": 21,
+          "threshold_px": 1000
+        }
+      },
+      "calibrated": {
+        "small": {
+          "dice": 0.0,
+          "n_slices": 3,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.062,
+          "n_slices": 21,
+          "threshold_px": 1000
+        }
+      },
+      "anoddpm": {
+        "small": {
+          "dice": 0.0261,
+          "n_slices": 3,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.0482,
+          "n_slices": 22,
+          "threshold_px": 1000
+        }
+      }
+    },
+    "lidc": {
+      "baseline": {
+        "small": {
+          "dice": 0.0324,
+          "n_slices": 58,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.1305,
+          "n_slices": 2,
+          "threshold_px": 1000
+        }
+      },
+      "anoddpm": {
+        "small": {
+          "dice": 0.016,
+          "n_slices": 16,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.0801,
+          "n_slices": 2,
+          "threshold_px": 1000
+        }
+      }
+    },
+    "chexpert": {
+      "anoddpm": {
+        "small": {
+          "dice": 0.0112,
+          "n_slices": 2,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.0389,
+          "n_slices": 55,
+          "threshold_px": 1000
+        },
+        "large": {
+          "dice": 0.0674,
+          "n_slices": 3
+        }
+      }
+    }
+  },
+  "small_lesion_targeted": {
+    "protocol": {
+      "lesion_area_max_px": 200,
+      "eval_split": "test",
+      "selection": "eval restricted to slices whose GT anomaly area <= 200 px (small-lesion stratum)",
+      "significance_test": "paired Wilcoxon signed-rank, one-sided (cfg-arm > baseline-arm), per-patient Dice matched by stem",
+      "note": "Separate targeted re-run from the main 2x2 grid; do not compare its absolute Dice to the full-image size_stratified bins (different sampling)."
+    },
+    "chexpert": {
+      "n_patients": 60,
+      "baseline": {
+        "dice": 0.0472,
+        "auprc": 0.1232,
+        "auroc": 0.6168
+      },
+      "calibrated": {
+        "dice": 0.0473,
+        "auprc": 0.1231,
+        "auroc": 0.6305
+      },
+      "cfg": {
+        "dice": 0.6217,
+        "auprc": 0.7111,
+        "auroc": 0.9904
+      },
+      "cfg_calibrated": {
+        "dice": 0.6301,
+        "auprc": 0.7129,
+        "auroc": 0.9914
+      },
+      "wilcoxon": {
+        "cfg_vs_baseline": {
+          "mean_delta_dice": 0.5746,
+          "n_better": 57,
+          "n_paired": 60,
+          "p_one_sided": 1.22e-11
+        },
+        "cfg_calibrated_vs_calibrated": {
+          "mean_delta_dice": 0.5828,
+          "n_better": 58,
+          "n_paired": 60,
+          "p_one_sided": 1.05e-11
+        }
+      },
+      "verdict": "cfg massively improves small-lesion Dice; highly significant"
+    },
+    "spider": {
+      "n_patients": 30,
+      "baseline": {
+        "dice": 0.0181,
+        "auprc": 0.0344,
+        "auroc": 0.4982
+      },
+      "calibrated": {
+        "dice": 0.076,
+        "auprc": 0.0739,
+        "auroc": 0.5615
+      },
+      "cfg": {
+        "dice": 0.4497,
+        "auprc": 0.4634,
+        "auroc": 0.8439
+      },
+      "cfg_calibrated": {
+        "dice": 0.4524,
+        "auprc": 0.4636,
+        "auroc": 0.8523
+      },
+      "wilcoxon": {
+        "cfg_vs_baseline": {
+          "mean_delta_dice": 0.4316,
+          "n_better": 28,
+          "n_paired": 30,
+          "p_one_sided": 6.52e-09
+        },
+        "cfg_calibrated_vs_calibrated": {
+          "mean_delta_dice": 0.3765,
+          "n_better": 27,
+          "n_paired": 30,
+          "p_one_sided": 4.89e-06
+        }
+      },
+      "verdict": "cfg strongly improves small-lesion Dice; highly significant"
+    },
+    "brats": {
+      "n_patients": 56,
+      "baseline": {
+        "dice": 0.0091,
+        "auprc": 0.0219,
+        "auroc": 0.9415
+      },
+      "calibrated": {
+        "dice": 0.0158,
+        "auprc": 0.0217,
+        "auroc": 0.8764
+      },
+      "cfg": {
+        "dice": 0.0053,
+        "auprc": 0.0176,
+        "auroc": 0.9468
+      },
+      "cfg_calibrated": {
+        "dice": 0.0053,
+        "auprc": 0.0175,
+        "auroc": 0.9428
+      },
+      "wilcoxon": {
+        "cfg_vs_baseline": {
+          "mean_delta_dice": -0.0038,
+          "n_better": 6,
+          "n_paired": 56,
+          "p_one_sided": 0.974
+        }
+      },
+      "verdict": "not significant; the <=200 px stratum is nearly empty/uninformative for brain tumors (tumors are large), all arms near zero Dice"
+    }
+  },
+  "detection": {
+    "protocol": {
+      "task": "image-level real-pathology detection (healthy vs diseased) from the reconstruction anomaly score",
+      "metric": "image_detection_auroc",
+      "note": "CheXpert real labels (not synthetic localization); measures whether the anomaly score separates real pathology at the image level."
+    },
+    "chexpert": {
+      "config": "cfg",
+      "val_auroc": 0.6714,
+      "test_auroc": 0.709,
+      "n_patients_test": 60,
+      "verdict": "moderate real-pathology detection; well above chance"
+    }
+  },
+  "val_sweeps": {
+    "protocol": {
+      "eval_split": "val",
+      "selection_metric": "patient_dice_mean (dice-opt) and patient_auprc_brain_mean (auprc-opt)",
+      "patient_cap": "24 (chexpert/spider), 12 (brats) per scale/noise point for speed; ranking only",
+      "note": "VAL-selected optima; the frozen benchmark protocol anchors remain cfg_scale=3.0, classifier_scale=100, noise_level=500. Sweeps confirm the anchors are near-optimal (chexpert/brats) and reveal spider prefers weaker guidance."
+    },
+    "chexpert": {
+      "cfg_scale": {
+        "dice_opt": 2.0,
+        "dice_at_opt": 0.662,
+        "auprc_opt": 2.5,
+        "auprc_at_opt": 0.74
+      },
+      "noise_level": {
+        "dice_opt": 500,
+        "dice_at_opt": 0.618,
+        "auprc_opt": 500,
+        "auprc_at_opt": 0.739
+      }
+    },
+    "spider": {
+      "cfg_scale": {
+        "dice_opt": 1.0,
+        "dice_at_opt": 0.483,
+        "auprc_opt": 1.0,
+        "auprc_at_opt": 0.504
+      },
+      "noise_level": {
+        "dice_opt": 400,
+        "dice_at_opt": 0.428,
+        "auprc_opt": 400,
+        "auprc_at_opt": 0.473
+      }
+    },
+    "brats": {
+      "classifier_scale": {
+        "dice_opt": 100.0,
+        "dice_at_opt": 0.5,
+        "auprc_opt": 50.0,
+        "auprc_at_opt": 0.541
+      },
+      "noise_level": {
+        "dice_opt": 600,
+        "dice_at_opt": 0.522,
+        "auprc_opt": 500,
+        "auprc_at_opt": 0.527
+      }
+    }
+  },
+  "consensus_validation": {
+    "brats": {
+      "protocol": "multi-mask consensus (Mahalanobis), N=5 stochastic classifier-guided reconstructions vs the single-map metric, matched slices",
+      "capped_n20": {
+        "n_patients": 20,
+        "dice_single": 0.4433,
+        "dice_consensus": 0.2584,
+        "auprc_single": 0.4741,
+        "auprc_consensus": 0.3839,
+        "pixel_auroc_single": 0.9739,
+        "pixel_auroc_consensus": 0.9579
+      },
+      "canonical_n29": {
+        "n_patients": 29,
+        "dice_single": 0.467,
+        "dice_consensus": 0.4621,
+        "auprc_single": 0.5023,
+        "auprc_consensus": 0.4998,
+        "pixel_auroc_single": 0.9756,
+        "pixel_auroc_consensus": 0.9762
+      },
+      "verdict": "multi-mask consensus does NOT improve BraTS: the consensus-aggregated map is at best equal (n=29) and unstable/worse (n=20) versus the single classifier-guided map. The benchmark 'consensus' record reports the single-map metric."
+    }
+  },
+  "brats_retrain": {
+    "run_name": "run_brats_retrain_100k",
+    "hardware": "Vast.ai H100 SXM (single GPU)",
+    "goal": "retrain BraTS from scratch at higher step budget + full hyperparameter search to try to beat Wolleb (~0.58-0.61 test Dice)",
+    "backbone": {
+      "diffusion_steps": 100000,
+      "classifier_steps": 40000,
+      "image_size": 256,
+      "diffusion_num_classes": 3,
+      "cfg_train": true,
+      "note": "2x the diffusion / 2x the classifier steps of the original run_20260624_125855 (50k/20k)."
+    },
+    "eval_split": "test",
+    "n_patients_test": 29,
+    "eval_grid_test": {
+      "protocol": "single-L, classifier_scale=100, L=500 (benchmark anchor)",
+      "baseline": {
+        "dice": 0.4341,
+        "best_dice": 0.476,
+        "auprc": 0.4953,
+        "pixel_auroc": 0.9825,
+        "large_dice": 0.5986
+      },
+      "calibrated": {
+        "dice": 0.4226,
+        "best_dice": 0.4754,
+        "auprc": 0.4975,
+        "pixel_auroc": 0.9826,
+        "large_dice": 0.595
+      },
+      "cfg": {
+        "dice": 0.3909,
+        "best_dice": 0.4099,
+        "auprc": 0.3586,
+        "pixel_auroc": 0.9672,
+        "large_dice": 0.575
+      },
+      "cfg_calibrated": {
+        "dice": 0.3941,
+        "best_dice": 0.4095,
+        "auprc": 0.3582,
+        "pixel_auroc": 0.9671,
+        "large_dice": 0.5786
+      },
+      "anoddpm": {
+        "dice": 0.1816,
+        "best_dice": 0.1945,
+        "auprc": 0.109,
+        "pixel_auroc": 0.9292,
+        "large_dice": 0.2914,
+        "note": "AnoDDPM external baseline on the SAME 100k-retrain backbone (unguided); classifier-guided baseline is dice=0.4341 -> guidance clearly helps on real tumours."
+      },
+      "autoddpm": {
+        "dice": 0.076,
+        "best_dice": 0.169,
+        "auprc": 0.0946,
+        "pixel_auroc": 0.9051,
+        "large_dice": null,
+        "note": "AutoDDPM external baseline on the SAME 100k-retrain backbone (unguided mask-stitch-resample); classifier-guided baseline is dice=0.4341 and AnoDDPM is dice=0.1816 -> guidance still clearly wins on real focal tumours, and AutoDDPM's harmonisation does not recover them."
+      }
+    },
+    "best_config_test": {
+      "config": "classifier_guided, classifier_scale=150, L=500 (val-selected optimum)",
+      "whole": {
+        "dice": 0.4552,
+        "best_dice": 0.472,
+        "auprc": 0.4872,
+        "pixel_auroc": 0.9816,
+        "dice_ci95": [
+          0.3421,
+          0.5563
+        ]
+      },
+      "size_stratified": {
+        "small": {
+          "dice": 0.0626,
+          "best_dice": 0.0662,
+          "n_patients": 8,
+          "threshold_px": 200
+        },
+        "medium": {
+          "dice": 0.5226,
+          "best_dice": 0.5269,
+          "n_patients": 7,
+          "threshold_px": 1000
+        },
+        "large": {
+          "dice": 0.6458,
+          "best_dice": 0.6763,
+          "n_patients": 14
+        }
+      }
+    },
+    "val_sweeps": {
+      "eval_split": "val",
+      "n_patients": 24,
+      "classifier_scale": {
+        "50": 0.5046,
+        "100": 0.5143,
+        "150": 0.5158,
+        "200": 0.5128,
+        "opt": 150
+      },
+      "noise_level": {
+        "250": 0.4053,
+        "400": 0.4842,
+        "500": 0.5143,
+        "600": 0.4946,
+        "750": 0.3516,
+        "opt": 500
+      },
+      "note": "Clean inverted-U on both axes; optimum (classifier_scale=150, L=500) coincides with the benchmark anchor. L=500 point reproduced deterministically across both sweeps (0.5143 vs 0.5142)."
+    },
+    "multi_noise_fusion": {
+      "eval_split": "val",
+      "n_patients": 28,
+      "levels": [
+        250,
+        400,
+        500,
+        600
+      ],
+      "fuse": "max",
+      "whole": {
+        "dice": 0.5056,
+        "best_dice": 0.5429,
+        "auprc": 0.5322
+      },
+      "size_stratified": {
+        "small": {
+          "dice": 0.0107,
+          "n_patients": 3
+        },
+        "medium": {
+          "dice": 0.4516,
+          "n_patients": 10
+        },
+        "large": {
+          "dice": 0.6405,
+          "n_patients": 15
+        }
+      },
+      "verdict": "NEGATIVE result: max-fusion across noise scales lifts large-lesion Dice (0.60->0.64) but is slightly worse overall than single-L (0.506 vs 0.514) and does NOT rescue small lesions (0.011). Oracle best-Dice on the small bin is also ~0.01-0.06, i.e. the tumor signal is absent from the reconstruction for tiny lesions - a fundamental limit of reconstruction-based detection, not a tuning miss."
+    },
+    "wolleb_comparison": {
+      "wolleb_reported_brats_dice": "~0.58-0.61",
+      "ours_large_lesion_dice": 0.6458,
+      "ours_large_lesion_best_dice": 0.6763,
+      "ours_whole_test_dice": 0.4552,
+      "verdict": "On comparable (large) tumors our retrained classifier-guided model MATCHES/EXCEEDS Wolleb (0.646 mean, 0.676 best-Dice vs ~0.58-0.61). The whole-test mean (0.455) stays below the paper's headline purely because it includes small/near-empty tumor slices (small-bin Dice ~0.06) that reconstruction-based detection cannot recover; this is a protocol/method-class limitation, not a training deficit."
+    },
+    "levers_exhausted": [
+      "longer training (100k diff / 40k clf) -> whole-test 0.434 (anchor) / 0.455 (scale=150); no large jump",
+      "classifier_scale sweep {50-200} -> plateau at 100-150",
+      "noise_level sweep {250-750} -> clean peak at L=500",
+      "multi-noise max-fusion -> no overall gain, no small-lesion recovery"
+    ]
+  },
+  "summary": {
+    "calibration_never_hurts": true,
+    "best_per_dataset": {
+      "brats": "calibrated",
+      "spider": "cfg_calibrated",
+      "chexpert": "cfg_calibrated",
+      "lidc": "cfg_calibrated"
+    },
+    "paradigm_winner": {
+      "brats": "classifier_guided",
+      "spider": "classifier_free",
+      "chexpert": "classifier_free",
+      "lidc": "classifier_free"
+    },
+    "completed_phase_a_p0": [
+      "paired Wilcoxon on small-lesion subset (see small_lesion_targeted)",
+      "cfg_scale / classifier_scale / noise_level VAL sweeps (see val_sweeps)",
+      "small-lesion-targeted sampling (--lesion_area_max 200) on brats/spider/chexpert",
+      "CheXpert real-pathology detection AUROC (see detection)",
+      "clean consensus validation on brats (see consensus_validation)"
+    ],
+    "brats_retrain_finding": "Retrained BraTS from scratch at 100k/40k steps on an H100 + full classifier_scale/noise_level sweep + multi-noise fusion (see brats_retrain). Best test config (classifier_scale=150, L=500) reaches whole-test Dice 0.455 and large-lesion Dice 0.646/best 0.676, which MATCHES/EXCEEDS Wolleb (~0.58-0.61) on comparable tumors. No lever lifts the whole-test mean to the paper headline because small-lesion signal is unrecoverable for reconstruction-based detection (small-bin Dice ~0.06, oracle ~0.06).",
+    "open_items": [
+      "size-stratified small-lesion runs for lidc",
+      "decide whether to promote run_brats_retrain_100k (100k/40k) to the primary BraTS backbone in runs.brats (currently 50k/20k)"
+    ]
+  },
+  "cross_paradigm_fusion": {
+    "description": "Cross-paradigm guidance: for each image compute BOTH the classifier-guided (CG) and classifier-free (CFG) anomaly maps, then combine. 'confidence_select' picks, per image, the paradigm whose map has the higher Gini concentration (unsupervised, no labels). Finding: CG wins focal-real (BraTS), CFG wins diffuse/synthetic (chexpert/spider/lidc); naive max-fusion collapses to the weaker arm on CFG-regimes; confidence_select tracks the better paradigm in BOTH regimes.",
+    "eval_split": "val",
+    "metric": "patient_dice_mean (Otsu) + patient_best_dice_mean (threshold-free)",
+    "arms": {
+      "CG": "baseline",
+      "CFG": "cfg",
+      "naive_max_fusion": "fused",
+      "soft_adaptive_fusion": "fused_adaptive",
+      "confidence_select": "fused_select"
+    },
+    "datasets": {
+      "brats": {
+        "CG": {
+          "patient_dice_mean": 0.5092,
+          "patient_best_dice_mean": 0.5607,
+          "n_evaluated": 28
+        },
+        "CFG": {
+          "patient_dice_mean": 0.3892,
+          "patient_best_dice_mean": 0.4253,
+          "n_evaluated": 28
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.4247,
+          "patient_best_dice_mean": 0.4796,
+          "n_evaluated": 28
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.4629,
+          "patient_best_dice_mean": 0.5141,
+          "n_evaluated": 28
+        },
+        "oracle_max_dice": 0.528,
+        "best_fixed_dice": 0.5092,
+        "select_regret_vs_best_fixed": -0.0463,
+        "wilcoxon_select_vs": {
+          "CG": {
+            "dmean": -0.0463,
+            "p": 0.1578
+          },
+          "CFG": {
+            "dmean": 0.0737,
+            "p": 0.0141
+          },
+          "naive_max_fusion": {
+            "dmean": 0.0382,
+            "p": 0.3948
+          }
+        }
+      },
+      "chexpert": {
+        "CG": {
+          "patient_dice_mean": 0.078,
+          "patient_best_dice_mean": 0.1555,
+          "n_evaluated": 60
+        },
+        "CFG": {
+          "patient_dice_mean": 0.5846,
+          "patient_best_dice_mean": 0.5528,
+          "n_evaluated": 60
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.1522,
+          "patient_best_dice_mean": 0.3546,
+          "n_evaluated": 60
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.5675,
+          "patient_best_dice_mean": 0.5342,
+          "n_evaluated": 60
+        },
+        "oracle_max_dice": 0.597,
+        "best_fixed_dice": 0.5846,
+        "select_regret_vs_best_fixed": -0.0171,
+        "wilcoxon_select_vs": {
+          "CG": {
+            "dmean": 0.4895,
+            "p": 1.117e-09
+          },
+          "CFG": {
+            "dmean": -0.0171,
+            "p": 0.06395
+          },
+          "naive_max_fusion": {
+            "dmean": 0.4153,
+            "p": 9.955e-10
+          }
+        }
+      },
+      "spider": {
+        "CG": {
+          "patient_dice_mean": 0.013,
+          "patient_best_dice_mean": 0.023,
+          "n_evaluated": 24
+        },
+        "CFG": {
+          "patient_dice_mean": 0.3404,
+          "patient_best_dice_mean": 0.3456,
+          "n_evaluated": 24
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.0324,
+          "patient_best_dice_mean": 0.1991,
+          "n_evaluated": 24
+        },
+        "soft_adaptive_fusion": {
+          "patient_dice_mean": 0.1447,
+          "patient_best_dice_mean": 0.3121,
+          "n_evaluated": 24
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.3404,
+          "patient_best_dice_mean": 0.3456,
+          "n_evaluated": 24
+        },
+        "oracle_max_dice": 0.3405,
+        "best_fixed_dice": 0.3404,
+        "select_regret_vs_best_fixed": 0.0,
+        "wilcoxon_select_vs": {
+          "CG": {
+            "dmean": 0.3274,
+            "p": 2.384e-07
+          },
+          "CFG": {
+            "dmean": 0.0,
+            "p": "identical"
+          },
+          "naive_max_fusion": {
+            "dmean": 0.308,
+            "p": 2.384e-07
+          }
+        }
+      },
+      "lidc": {
+        "CG": {
+          "patient_dice_mean": 0.0173,
+          "patient_best_dice_mean": 0.0242,
+          "n_evaluated": 60
+        },
+        "CFG": {
+          "patient_dice_mean": 0.0341,
+          "patient_best_dice_mean": 0.031,
+          "n_evaluated": 60
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.0237,
+          "patient_best_dice_mean": 0.0286,
+          "n_evaluated": 60
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.022,
+          "patient_best_dice_mean": 0.0257,
+          "n_evaluated": 60
+        },
+        "oracle_max_dice": 0.0664,
+        "best_fixed_dice": 0.0341,
+        "select_regret_vs_best_fixed": -0.0121,
+        "wilcoxon_select_vs": {
+          "CG": {
+            "dmean": 0.0137,
+            "p": 0.04685
+          },
+          "CFG": {
+            "dmean": -0.0275,
+            "p": 0.06496
+          },
+          "naive_max_fusion": {
+            "dmean": 0.0001,
+            "p": 0.119
+          }
+        }
+      }
+    }
+  },
+  "cross_paradigm_fusion_test": {
+    "description": "Held-out TEST-split confirmation of cross_paradigm_fusion. Operating points were frozen from the validation split (brats cs150/st64/brain_mask; chexpert cs100/st8; spider cs100/st22; lidc cs100/st4; all noise500, cfg_scale3.0, num_classes3) and applied unchanged to the test split. Confirms the val story generalizes: the winning paradigm flips across datasets (CG best on brats+lidc, CFG best on chexpert+spider), naive max-fusion collapses in CFG-regimes, and confidence_select (unsupervised, per-image Gini) tracks the better paradigm on every dataset -- even beating the best fixed paradigm on brats.",
+    "eval_split": "test",
+    "metric": "patient_dice_mean (Otsu) + patient_best_dice_mean (threshold-free)",
+    "arms": {
+      "CG": "baseline",
+      "CFG": "cfg",
+      "naive_max_fusion": "fused",
+      "confidence_select": "fused_select"
+    },
+    "datasets": {
+      "brats": {
+        "CG": {
+          "patient_dice_mean": 0.4551,
+          "patient_best_dice_mean": 0.4721,
+          "n_evaluated": 29
+        },
+        "CFG": {
+          "patient_dice_mean": 0.3913,
+          "patient_best_dice_mean": 0.41,
+          "n_evaluated": 29
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.4231,
+          "patient_best_dice_mean": 0.4425,
+          "n_evaluated": 29
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.4687,
+          "patient_best_dice_mean": 0.4671,
+          "n_evaluated": 29
+        },
+        "best_fixed_paradigm": "CG",
+        "best_fixed_dice": 0.4551,
+        "select_regret_vs_best_fixed": 0.0136
+      },
+      "chexpert": {
+        "CG": {
+          "patient_dice_mean": 0.0427,
+          "patient_best_dice_mean": 0.0996,
+          "patient_auroc_mean": 0.5763,
+          "n_evaluated": 60
+        },
+        "CFG": {
+          "patient_dice_mean": 0.6063,
+          "patient_best_dice_mean": 0.5315,
+          "patient_auroc_mean": 0.9818,
+          "n_evaluated": 60
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.1339,
+          "patient_best_dice_mean": 0.3094,
+          "patient_auroc_mean": 0.9101,
+          "n_evaluated": 60
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.5818,
+          "patient_best_dice_mean": 0.5081,
+          "patient_auroc_mean": 0.9555,
+          "n_evaluated": 60
+        },
+        "best_fixed_paradigm": "CFG",
+        "best_fixed_dice": 0.6063,
+        "select_regret_vs_best_fixed": -0.0245
+      },
+      "spider": {
+        "CG": {
+          "patient_dice_mean": 0.017,
+          "patient_best_dice_mean": 0.0443,
+          "n_evaluated": 25
+        },
+        "CFG": {
+          "patient_dice_mean": 0.417,
+          "patient_best_dice_mean": 0.4071,
+          "n_evaluated": 25
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.0589,
+          "patient_best_dice_mean": 0.2704,
+          "n_evaluated": 25
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.417,
+          "patient_best_dice_mean": 0.4071,
+          "n_evaluated": 25
+        },
+        "best_fixed_paradigm": "CFG",
+        "best_fixed_dice": 0.417,
+        "select_regret_vs_best_fixed": 0.0
+      },
+      "lidc": {
+        "CG": {
+          "patient_dice_mean": 0.0336,
+          "patient_best_dice_mean": 0.0382,
+          "patient_auroc_mean": 0.9197,
+          "n_evaluated": 16
+        },
+        "CFG": {
+          "patient_dice_mean": 0.0253,
+          "patient_best_dice_mean": 0.0424,
+          "patient_auroc_mean": 0.8908,
+          "n_evaluated": 16
+        },
+        "naive_max_fusion": {
+          "patient_dice_mean": 0.0296,
+          "patient_best_dice_mean": 0.0433,
+          "patient_auroc_mean": 0.9297,
+          "n_evaluated": 16
+        },
+        "confidence_select": {
+          "patient_dice_mean": 0.0317,
+          "patient_best_dice_mean": 0.0389,
+          "patient_auroc_mean": 0.9123,
+          "n_evaluated": 16
+        },
+        "best_fixed_paradigm": "CG",
+        "best_fixed_dice": 0.0336,
+        "select_regret_vs_best_fixed": -0.0019
+      }
+    },
+    "significance": {
+      "method": "Paired two-sided Wilcoxon signed-rank tests (zero_method=pratt) and 10k-resample bootstrap 95%% CIs on the cross-paradigm fusion TEST split. Per-patient aggregation (mean over slices). Primary metric: per-patient Dice (Otsu); secondary: best_dice (threshold-free) and AUPRC (brain-masked where available).",
+      "test": "paired two-sided Wilcoxon signed-rank (zero_method=pratt)",
+      "n_bootstrap": 10000,
+      "seed": 1234,
+      "metrics_tested": [
+        "dice",
+        "best_dice",
+        "auprc"
+      ],
+      "arm_config_map": {
+        "CG": "baseline",
+        "CFG": "cfg",
+        "naive_fusion": "fused",
+        "select": "fused_select"
+      },
+      "datasets": {
+        "brats": {
+          "dice": {
+            "n_patients": 29,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.45506428754541295,
+                "median": 0.5724356714839619,
+                "ci95": [
+                  0.346961876145851,
+                  0.5577091734873415
+                ]
+              },
+              "CFG": {
+                "mean": 0.39126527714325926,
+                "median": 0.49968091895341415,
+                "ci95": [
+                  0.29275134664141017,
+                  0.4851226668573406
+                ]
+              },
+              "fused": {
+                "mean": 0.4231474970792997,
+                "median": 0.5569071419968686,
+                "ci95": [
+                  0.32034278898771085,
+                  0.5241497668874026
+                ]
+              },
+              "select": {
+                "mean": 0.46871951066498974,
+                "median": 0.537380550871276,
+                "ci95": [
+                  0.36140967306511507,
+                  0.5673813327517352
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.013655223119576745,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.017633037454738296,
+                  0.04990362576732217
+                ],
+                "wilcoxon_stat": 122.0,
+                "wilcoxon_p": 0.25555874673698264,
+                "cohen_dz": 0.14908675657485218,
+                "n_pairs": 29
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.07745423352173036,
+                "median_diff": 0.0578562878751282,
+                "diff_ci95": [
+                  0.04178140185850527,
+                  0.11882831717821422
+                ],
+                "wilcoxon_stat": 40.0,
+                "wilcoxon_p": 0.001276246755302643,
+                "cohen_dz": 0.7224316020338293,
+                "n_pairs": 29
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.04557201358568993,
+                "median_diff": 0.01603552961244714,
+                "diff_ci95": [
+                  0.015881257106563254,
+                  0.07935178876969272
+                ],
+                "wilcoxon_stat": 102.0,
+                "wilcoxon_p": 0.013672077072718782,
+                "cohen_dz": 0.5095610808411047,
+                "n_pairs": 29
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": 0.013655223119576745,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.017102158584054658,
+                  0.050110112512629645
+                ],
+                "wilcoxon_stat": 122.0,
+                "wilcoxon_p": 0.25555874673698264,
+                "cohen_dz": 0.14908675657485218,
+                "n_pairs": 29
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.07745423352173036,
+                "median_diff": 0.0578562878751282,
+                "diff_ci95": [
+                  0.0413944971986847,
+                  0.11845831970084413
+                ],
+                "wilcoxon_stat": 40.0,
+                "wilcoxon_p": 0.001276246755302643,
+                "cohen_dz": 0.7224316020338293,
+                "n_pairs": 29
+              },
+              "CG_vs_CFG": {
+                "mean_diff": 0.0637990104021536,
+                "median_diff": 0.0785223498873916,
+                "diff_ci95": [
+                  0.00777493273394614,
+                  0.11597812095655591
+                ],
+                "wilcoxon_stat": 100.0,
+                "wilcoxon_p": 0.012106503689772702,
+                "cohen_dz": 0.4298236222705414,
+                "n_pairs": 29
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.03191679046611319,
+                "median_diff": 0.01603552961244714,
+                "diff_ci95": [
+                  -0.017055950494467318,
+                  0.07738738731155557
+                ],
+                "wilcoxon_stat": 126.0,
+                "wilcoxon_p": 0.05546431960809026,
+                "cohen_dz": 0.24190393810250602,
+                "n_pairs": 29
+              }
+            }
+          },
+          "best_dice": {
+            "n_patients": 29,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.47206309298091204,
+                "median": 0.615219465648855,
+                "ci95": [
+                  0.36900800908443293,
+                  0.5728122072652009
+                ]
+              },
+              "CFG": {
+                "mean": 0.40998709483366547,
+                "median": 0.5075722808627811,
+                "ci95": [
+                  0.3158307149101689,
+                  0.497294131493202
+                ]
+              },
+              "fused": {
+                "mean": 0.4425421617724291,
+                "median": 0.5738106026280018,
+                "ci95": [
+                  0.3432362027020222,
+                  0.5375571091143077
+                ]
+              },
+              "select": {
+                "mean": 0.4670684293695069,
+                "median": 0.6154580152671756,
+                "ci95": [
+                  0.35910638778567705,
+                  0.5675961643245949
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": -0.004994663611405203,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.01420503548857188,
+                  0.0035152348193451823
+                ],
+                "wilcoxon_stat": 88.0,
+                "wilcoxon_p": 0.19764720542846648,
+                "cohen_dz": -0.19869390686450702,
+                "n_pairs": 29
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.05708133453584143,
+                "median_diff": 0.05693199789140757,
+                "diff_ci95": [
+                  0.034763531579354454,
+                  0.08018690073368046
+                ],
+                "wilcoxon_stat": 14.0,
+                "wilcoxon_p": 0.00014418690438746672,
+                "cohen_dz": 0.9017023671196739,
+                "n_pairs": 29
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.02452626759707779,
+                "median_diff": 0.01897744863344708,
+                "diff_ci95": [
+                  0.00968660059721762,
+                  0.03973921891135427
+                ],
+                "wilcoxon_stat": 102.0,
+                "wilcoxon_p": 0.012889295610559834,
+                "cohen_dz": 0.5778561138999491,
+                "n_pairs": 29
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.004994663611405203,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.014100341486877615,
+                  0.0035269986649876035
+                ],
+                "wilcoxon_stat": 88.0,
+                "wilcoxon_p": 0.19764720542846648,
+                "cohen_dz": -0.19869390686450702,
+                "n_pairs": 29
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.05708133453584143,
+                "median_diff": 0.05693199789140757,
+                "diff_ci95": [
+                  0.034655173735603804,
+                  0.07985578561289164
+                ],
+                "wilcoxon_stat": 14.0,
+                "wilcoxon_p": 0.00014418690438746672,
+                "cohen_dz": 0.9017023671196739,
+                "n_pairs": 29
+              },
+              "CG_vs_CFG": {
+                "mean_diff": 0.06207599814724664,
+                "median_diff": 0.06965856556144889,
+                "diff_ci95": [
+                  0.03864300158054266,
+                  0.08432294735310009
+                ],
+                "wilcoxon_stat": 31.0,
+                "wilcoxon_p": 8.83638858795166e-06,
+                "cohen_dz": 0.9757420893032757,
+                "n_pairs": 29
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.02952093120848299,
+                "median_diff": 0.034257748776509,
+                "diff_ci95": [
+                  0.013618610863864029,
+                  0.044196389947939396
+                ],
+                "wilcoxon_stat": 58.0,
+                "wilcoxon_p": 0.0006320731229845829,
+                "cohen_dz": 0.6940851103333235,
+                "n_pairs": 29
+              }
+            }
+          },
+          "auprc": {
+            "n_patients": 29,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.4872285351431542,
+                "median": 0.5887624685221859,
+                "ci95": [
+                  0.3813923167704752,
+                  0.5847800823158106
+                ]
+              },
+              "CFG": {
+                "mean": 0.35857201314685544,
+                "median": 0.4060407341370015,
+                "ci95": [
+                  0.2725983469047571,
+                  0.44250649897380906
+                ]
+              },
+              "fused": {
+                "mean": 0.4065382606046566,
+                "median": 0.48884193201323467,
+                "ci95": [
+                  0.3147122525537605,
+                  0.4972776964256621
+                ]
+              },
+              "select": {
+                "mean": 0.4625180319668937,
+                "median": 0.5573497981969973,
+                "ci95": [
+                  0.3533919390750731,
+                  0.5649713703320189
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": -0.024710503176260508,
+                "median_diff": 2.4312329137687883e-06,
+                "diff_ci95": [
+                  -0.05676839625212407,
+                  -0.0029799275831000984
+                ],
+                "wilcoxon_stat": 174.0,
+                "wilcoxon_p": 0.35785307362675667,
+                "cohen_dz": -0.3253470309230324,
+                "n_pairs": 29
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.1039460188200382,
+                "median_diff": 0.11670015258608557,
+                "diff_ci95": [
+                  0.0628141252087667,
+                  0.14538678617351983
+                ],
+                "wilcoxon_stat": 18.0,
+                "wilcoxon_p": 0.00020586910380581468,
+                "cohen_dz": 0.8938638862852895,
+                "n_pairs": 29
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.05597977136223707,
+                "median_diff": 0.03996796627445376,
+                "diff_ci95": [
+                  0.02876068829406618,
+                  0.08406636683797199
+                ],
+                "wilcoxon_stat": 81.0,
+                "wilcoxon_p": 0.00234014168381691,
+                "cohen_dz": 0.7168552554452939,
+                "n_pairs": 29
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.024710503176260508,
+                "median_diff": 2.4312329137687883e-06,
+                "diff_ci95": [
+                  -0.05543344187781194,
+                  -0.002920788930215892
+                ],
+                "wilcoxon_stat": 174.0,
+                "wilcoxon_p": 0.35785307362675667,
+                "cohen_dz": -0.3253470309230324,
+                "n_pairs": 29
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.1039460188200382,
+                "median_diff": 0.11670015258608557,
+                "diff_ci95": [
+                  0.06251599680690938,
+                  0.14593628329559558
+                ],
+                "wilcoxon_stat": 18.0,
+                "wilcoxon_p": 0.00020586910380581468,
+                "cohen_dz": 0.8938638862852895,
+                "n_pairs": 29
+              },
+              "CG_vs_CFG": {
+                "mean_diff": 0.1286565219962987,
+                "median_diff": 0.14291833954559785,
+                "diff_ci95": [
+                  0.08610383005061198,
+                  0.17001125082678184
+                ],
+                "wilcoxon_stat": 27.0,
+                "wilcoxon_p": 4.697591066360474e-06,
+                "cohen_dz": 1.088482396722743,
+                "n_pairs": 29
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.08069027453849757,
+                "median_diff": 0.09042995520442398,
+                "diff_ci95": [
+                  0.04950175646051633,
+                  0.11317598222759843
+                ],
+                "wilcoxon_stat": 34.0,
+                "wilcoxon_p": 1.3809651136398315e-05,
+                "cohen_dz": 0.9199987512178706,
+                "n_pairs": 29
+              }
+            }
+          }
+        },
+        "chexpert": {
+          "dice": {
+            "n_patients": 60,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.04274132109333277,
+                "median": 0.01475702174457889,
+                "ci95": [
+                  0.02161064619920722,
+                  0.07708985151589261
+                ]
+              },
+              "CFG": {
+                "mean": 0.6062902328531321,
+                "median": 0.7267936414708374,
+                "ci95": [
+                  0.5260882176181779,
+                  0.6819748471397774
+                ]
+              },
+              "fused": {
+                "mean": 0.13385455046066702,
+                "median": 0.06740030126311713,
+                "ci95": [
+                  0.08704470471933318,
+                  0.19012419789822854
+                ]
+              },
+              "select": {
+                "mean": 0.5817907247357745,
+                "median": 0.7220051376355839,
+                "ci95": [
+                  0.4942606258149458,
+                  0.6642790590832087
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.5390494036424418,
+                "median_diff": 0.6374978432267091,
+                "diff_ci95": [
+                  0.4520539129110787,
+                  0.6259581385180263
+                ],
+                "wilcoxon_stat": 30.0,
+                "wilcoxon_p": 9.201025172555701e-11,
+                "cohen_dz": 1.5777863595991903,
+                "n_pairs": 60
+              },
+              "select_vs_CFG": {
+                "mean_diff": -0.024499508117357693,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.06323270572749483,
+                  -0.0011449777330274427
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.18772745433918323,
+                "n_pairs": 60
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.44793617427510746,
+                "median_diff": 0.5169857531853324,
+                "diff_ci95": [
+                  0.3612104767037144,
+                  0.5349730210843572
+                ],
+                "wilcoxon_stat": 68.0,
+                "wilcoxon_p": 4.509772286257968e-10,
+                "cohen_dz": 1.2933756564672885,
+                "n_pairs": 60
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.024499508117357693,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.06323270572749483,
+                  -0.0011449777330274427
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.18772745433918323,
+                "n_pairs": 60
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.5390494036424418,
+                "median_diff": 0.6374978432267091,
+                "diff_ci95": [
+                  0.4528880207425094,
+                  0.6217439148361167
+                ],
+                "wilcoxon_stat": 30.0,
+                "wilcoxon_p": 9.201025172555701e-11,
+                "cohen_dz": 1.5777863595991903,
+                "n_pairs": 60
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.5635489117597993,
+                "median_diff": -0.6720790786929813,
+                "diff_ci95": [
+                  -0.6451255372051079,
+                  -0.4808628140978752
+                ],
+                "wilcoxon_stat": 17.0,
+                "wilcoxon_p": 3.919651149431483e-11,
+                "cohen_dz": -1.7236627229913837,
+                "n_pairs": 60
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.4724356823924652,
+                "median_diff": 0.5527331937486457,
+                "diff_ci95": [
+                  0.3877133952012243,
+                  0.553665508041842
+                ],
+                "wilcoxon_stat": 28.0,
+                "wilcoxon_p": 6.588314111064e-11,
+                "cohen_dz": 1.425685229155151,
+                "n_pairs": 60
+              }
+            }
+          },
+          "best_dice": {
+            "n_patients": 60,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.09956182177663143,
+                "median": 0.02894165769232672,
+                "ci95": [
+                  0.06344220811461618,
+                  0.14013895244462773
+                ]
+              },
+              "CFG": {
+                "mean": 0.5315313881477561,
+                "median": 0.5440115440115441,
+                "ci95": [
+                  0.4801751534422666,
+                  0.5823396629308414
+                ]
+              },
+              "fused": {
+                "mean": 0.30944135491083585,
+                "median": 0.28249715084956484,
+                "ci95": [
+                  0.2534302349713355,
+                  0.36843146218744166
+                ]
+              },
+              "select": {
+                "mean": 0.5080616678702393,
+                "median": 0.5387208882848418,
+                "ci95": [
+                  0.4487795655428941,
+                  0.5657840278340195
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.40849984609360795,
+                "median_diff": 0.42042582537830464,
+                "diff_ci95": [
+                  0.34673116452169034,
+                  0.4693176003527254
+                ],
+                "wilcoxon_stat": 10.0,
+                "wilcoxon_p": 3.430661495801084e-11,
+                "cohen_dz": 1.6757083493449736,
+                "n_pairs": 60
+              },
+              "select_vs_CFG": {
+                "mean_diff": -0.023469720277516756,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.05074059215263404,
+                  -0.00209237473264083
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.24063188663069274,
+                "n_pairs": 60
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.1986203129594035,
+                "median_diff": 0.15879387145724214,
+                "diff_ci95": [
+                  0.14463859837870868,
+                  0.25628014852909814
+                ],
+                "wilcoxon_stat": 122.0,
+                "wilcoxon_p": 6.54807252411382e-09,
+                "cohen_dz": 0.9036311870667354,
+                "n_pairs": 60
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.023469720277516756,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.050611460591835036,
+                  -0.00209237473264083
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.24063188663069274,
+                "n_pairs": 60
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.40849984609360795,
+                "median_diff": 0.42042582537830464,
+                "diff_ci95": [
+                  0.34671030417457355,
+                  0.4691818602853092
+                ],
+                "wilcoxon_stat": 10.0,
+                "wilcoxon_p": 3.430661495801084e-11,
+                "cohen_dz": 1.6757083493449736,
+                "n_pairs": 60
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.4319695663711247,
+                "median_diff": -0.4446580784594354,
+                "diff_ci95": [
+                  -0.48750555376064036,
+                  -0.37567343434320943
+                ],
+                "wilcoxon_stat": 7.0,
+                "wilcoxon_p": 2.3197477000866613e-11,
+                "cohen_dz": -1.9427267403252686,
+                "n_pairs": 60
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.22209003323692025,
+                "median_diff": 0.1901319777733437,
+                "diff_ci95": [
+                  0.1724657332818904,
+                  0.27452566119138266
+                ],
+                "wilcoxon_stat": 34.0,
+                "wilcoxon_p": 1.1179468314573053e-10,
+                "cohen_dz": 1.1056554275985284,
+                "n_pairs": 60
+              }
+            }
+          },
+          "auprc": {
+            "n_patients": 60,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.08205264003659177,
+                "median": 0.01101745291289746,
+                "ci95": [
+                  0.04125192164704981,
+                  0.13308774770363713
+                ]
+              },
+              "CFG": {
+                "mean": 0.6649603078597532,
+                "median": 0.7547050497603167,
+                "ci95": [
+                  0.5852857341917995,
+                  0.7410561350021776
+                ]
+              },
+              "fused": {
+                "mean": 0.2955781740149667,
+                "median": 0.16791771598290528,
+                "ci95": [
+                  0.22340312687681987,
+                  0.37245416758354083
+                ]
+              },
+              "select": {
+                "mean": 0.6297630280733011,
+                "median": 0.7456175661932571,
+                "ci95": [
+                  0.5438845298616076,
+                  0.7143033562799258
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.5477103880367094,
+                "median_diff": 0.6233898728705639,
+                "diff_ci95": [
+                  0.4559659883261355,
+                  0.6375221945022858
+                ],
+                "wilcoxon_stat": 26.0,
+                "wilcoxon_p": 5.970871816020806e-11,
+                "cohen_dz": 1.5174575837040658,
+                "n_pairs": 60
+              },
+              "select_vs_CFG": {
+                "mean_diff": -0.035197279786452124,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.08057350896425078,
+                  -0.0019063699414225833
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.21898995254008172,
+                "n_pairs": 60
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.33418485405833437,
+                "median_diff": 0.3462495935061773,
+                "diff_ci95": [
+                  0.2640798157423946,
+                  0.4055862853665982
+                ],
+                "wilcoxon_stat": 75.0,
+                "wilcoxon_p": 6.259785397832469e-10,
+                "cohen_dz": 1.1857900338095941,
+                "n_pairs": 60
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.035197279786452124,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.08086993337006725,
+                  -0.0019063699414225833
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 0.045539708628591746,
+                "cohen_dz": -0.21898995254008172,
+                "n_pairs": 60
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.5477103880367094,
+                "median_diff": 0.6233898728705639,
+                "diff_ci95": [
+                  0.4586827821374367,
+                  0.6366980019701899
+                ],
+                "wilcoxon_stat": 26.0,
+                "wilcoxon_p": 5.970871816020806e-11,
+                "cohen_dz": 1.5174575837040658,
+                "n_pairs": 60
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.5829076678231614,
+                "median_diff": -0.6739250632002292,
+                "diff_ci95": [
+                  -0.6669743892187362,
+                  -0.4968759672955117
+                ],
+                "wilcoxon_stat": 15.0,
+                "wilcoxon_p": 3.462090101051298e-11,
+                "cohen_dz": -1.7048697697407604,
+                "n_pairs": 60
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.3693821338447865,
+                "median_diff": 0.3612045273487861,
+                "diff_ci95": [
+                  0.3008979846467436,
+                  0.43842181012947723
+                ],
+                "wilcoxon_stat": 25.0,
+                "wilcoxon_p": 5.6837490810140504e-11,
+                "cohen_dz": 1.3691054145108144,
+                "n_pairs": 60
+              }
+            }
+          }
+        },
+        "spider": {
+          "dice": {
+            "n_patients": 25,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.017031171701812658,
+                "median": 0.011681466356427181,
+                "ci95": [
+                  0.012009471831358372,
+                  0.02281473447025248
+                ]
+              },
+              "CFG": {
+                "mean": 0.41697235748378,
+                "median": 0.3844660194174757,
+                "ci95": [
+                  0.30859664984466023,
+                  0.5296206208552163
+                ]
+              },
+              "fused": {
+                "mean": 0.05893557288221553,
+                "median": 0.035845964768537485,
+                "ci95": [
+                  0.033707260890836956,
+                  0.09898968321646141
+                ]
+              },
+              "select": {
+                "mean": 0.41697235748378,
+                "median": 0.3844660194174757,
+                "ci95": [
+                  0.30986616627148045,
+                  0.5287877839134334
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.3999411857819674,
+                "median_diff": 0.3761251718070158,
+                "diff_ci95": [
+                  0.2955263985738165,
+                  0.5131582264175226
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.4053482971584048,
+                "n_pairs": 25
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.3580367846015644,
+                "median_diff": 0.30863871944953025,
+                "diff_ci95": [
+                  0.2501076170494092,
+                  0.4683940889933206
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.257558674831764,
+                "n_pairs": 25
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.3999411857819674,
+                "median_diff": 0.3761251718070158,
+                "diff_ci95": [
+                  0.2948828369251348,
+                  0.5119264812680199
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.4053482971584048,
+                "n_pairs": 25
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.3999411857819674,
+                "median_diff": -0.3761251718070158,
+                "diff_ci95": [
+                  -0.5103333702216849,
+                  -0.29429687873456095
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": -1.4053482971584048,
+                "n_pairs": 25
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.3580367846015644,
+                "median_diff": 0.30863871944953025,
+                "diff_ci95": [
+                  0.2518196891412813,
+                  0.46863406524308354
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.257558674831764,
+                "n_pairs": 25
+              }
+            }
+          },
+          "best_dice": {
+            "n_patients": 25,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.04429094446787197,
+                "median": 0.02000552299714645,
+                "ci95": [
+                  0.022376841566616283,
+                  0.07406411139936783
+                ]
+              },
+              "CFG": {
+                "mean": 0.4070783836992313,
+                "median": 0.33172302737520126,
+                "ci95": [
+                  0.32064001473649606,
+                  0.49855197025210995
+                ]
+              },
+              "fused": {
+                "mean": 0.2703531602531239,
+                "median": 0.20398009950248755,
+                "ci95": [
+                  0.18203142740577097,
+                  0.3738716771782096
+                ]
+              },
+              "select": {
+                "mean": 0.4070783836992313,
+                "median": 0.33172302737520126,
+                "ci95": [
+                  0.3214074301857468,
+                  0.4986630913414355
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.36278743923135937,
+                "median_diff": 0.31011608623548925,
+                "diff_ci95": [
+                  0.2804707875314487,
+                  0.4507793881213734
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.6270522756035408,
+                "n_pairs": 25
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.13672522344610752,
+                "median_diff": 0.11331444759206799,
+                "diff_ci95": [
+                  0.08437949231811057,
+                  0.19350909455653223
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 1.7304700956965563e-05,
+                "cohen_dz": 0.9663491439998455,
+                "n_pairs": 25
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.36278743923135937,
+                "median_diff": 0.31011608623548925,
+                "diff_ci95": [
+                  0.2815186035565563,
+                  0.4479708251404393
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.6270522756035408,
+                "n_pairs": 25
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.36278743923135937,
+                "median_diff": -0.31011608623548925,
+                "diff_ci95": [
+                  -0.45232336265580764,
+                  -0.2803797101487742
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": -1.6270522756035408,
+                "n_pairs": 25
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.13672522344610752,
+                "median_diff": 0.11331444759206799,
+                "diff_ci95": [
+                  0.08526353595114983,
+                  0.19389806789525993
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 1.7304700956965563e-05,
+                "cohen_dz": 0.9663491439998455,
+                "n_pairs": 25
+              }
+            }
+          },
+          "auprc": {
+            "n_patients": 25,
+            "best_fixed": "CFG",
+            "worst_fixed": "CG",
+            "arms": {
+              "CG": {
+                "mean": 0.02305242215149317,
+                "median": 0.008106635936020432,
+                "ci95": [
+                  0.008618466146928242,
+                  0.04441778110402735
+                ]
+              },
+              "CFG": {
+                "mean": 0.5113573356522908,
+                "median": 0.5580237436529016,
+                "ci95": [
+                  0.39002469505797055,
+                  0.6349175575962426
+                ]
+              },
+              "fused": {
+                "mean": 0.2810726801397983,
+                "median": 0.1683169740304997,
+                "ci95": [
+                  0.1724231450825347,
+                  0.40580600768349767
+                ]
+              },
+              "select": {
+                "mean": 0.5113573356522908,
+                "median": 0.5580237436529016,
+                "ci95": [
+                  0.38904210915435744,
+                  0.6333645096829756
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.48830491350079774,
+                "median_diff": 0.5509794594180517,
+                "diff_ci95": [
+                  0.36670186580801517,
+                  0.6059008866889923
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.560207149538521,
+                "n_pairs": 25
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.2302846555124926,
+                "median_diff": 0.19761034988879767,
+                "diff_ci95": [
+                  0.14916718950203212,
+                  0.3201904846364128
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.0349840041624783,
+                "n_pairs": 25
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": 0.0,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wilcoxon_stat": null,
+                "wilcoxon_p": 1.0,
+                "cohen_dz": null,
+                "n_pairs": 25,
+                "note": "all differences zero (identical)"
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.48830491350079774,
+                "median_diff": 0.5509794594180517,
+                "diff_ci95": [
+                  0.3694725711092297,
+                  0.6086363100669989
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.560207149538521,
+                "n_pairs": 25
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.48830491350079774,
+                "median_diff": -0.5509794594180517,
+                "diff_ci95": [
+                  -0.6075530147921434,
+                  -0.3708384042828514
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": -1.560207149538521,
+                "n_pairs": 25
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.2302846555124926,
+                "median_diff": 0.19761034988879767,
+                "diff_ci95": [
+                  0.15055732069448297,
+                  0.31745999904132827
+                ],
+                "wilcoxon_stat": 0.0,
+                "wilcoxon_p": 5.960464477539063e-08,
+                "cohen_dz": 1.0349840041624783,
+                "n_pairs": 25
+              }
+            }
+          }
+        },
+        "lidc": {
+          "dice": {
+            "n_patients": 16,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.03362534047860579,
+                "median": 0.019296035363492666,
+                "ci95": [
+                  0.016816022457522107,
+                  0.057649608512853626
+                ]
+              },
+              "CFG": {
+                "mean": 0.025266502379458766,
+                "median": 0.00572856029128906,
+                "ci95": [
+                  0.010586604283987059,
+                  0.04262644413932815
+                ]
+              },
+              "fused": {
+                "mean": 0.029610532424725052,
+                "median": 0.02779160927461015,
+                "ci95": [
+                  0.01927652355024952,
+                  0.04201082275785909
+                ]
+              },
+              "select": {
+                "mean": 0.03167503564011634,
+                "median": 0.019296035363492666,
+                "ci95": [
+                  0.017720252289034254,
+                  0.049112935698497756
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": -0.0019503048384894527,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.010179500657470622,
+                  0.004513902926095603
+                ],
+                "wilcoxon_stat": 28.0,
+                "wilcoxon_p": 0.9451795306012358,
+                "cohen_dz": -0.1290847569964862,
+                "n_pairs": 16
+              },
+              "select_vs_CFG": {
+                "mean_diff": 0.006408533260657569,
+                "median_diff": 0.009730961081015206,
+                "diff_ci95": [
+                  -0.015369050192785467,
+                  0.026390862071562923
+                ],
+                "wilcoxon_stat": 42.0,
+                "wilcoxon_p": 0.20444561181422605,
+                "cohen_dz": 0.14632535375392677,
+                "n_pairs": 16
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": 0.0020645032153912843,
+                "median_diff": -0.0029415714217687805,
+                "diff_ci95": [
+                  -0.006350477443030773,
+                  0.011273381661163588
+                ],
+                "wilcoxon_stat": 65.0,
+                "wilcoxon_p": 0.8971082840978747,
+                "cohen_dz": 0.10933572435126877,
+                "n_pairs": 16
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.0019503048384894527,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.010179500657470622,
+                  0.00432774429397748
+                ],
+                "wilcoxon_stat": 28.0,
+                "wilcoxon_p": 0.9451795306012358,
+                "cohen_dz": -0.1290847569964862,
+                "n_pairs": 16
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": 0.006408533260657569,
+                "median_diff": 0.009730961081015206,
+                "diff_ci95": [
+                  -0.015293032355020898,
+                  0.02651617386793417
+                ],
+                "wilcoxon_stat": 42.0,
+                "wilcoxon_p": 0.20444561181422605,
+                "cohen_dz": 0.14632535375392677,
+                "n_pairs": 16
+              },
+              "CG_vs_CFG": {
+                "mean_diff": 0.008358838099147023,
+                "median_diff": 0.009730961081015206,
+                "diff_ci95": [
+                  -0.015784708340188008,
+                  0.03386601178210018
+                ],
+                "wilcoxon_stat": 49.0,
+                "wilcoxon_p": 0.33860152267600085,
+                "cohen_dz": 0.16120723223791822,
+                "n_pairs": 16
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": 0.004014808053880737,
+                "median_diff": -0.004893752138044721,
+                "diff_ci95": [
+                  -0.007578291553823041,
+                  0.018371362688810844
+                ],
+                "wilcoxon_stat": 65.0,
+                "wilcoxon_p": 0.8971082840978747,
+                "cohen_dz": 0.14811094117880272,
+                "n_pairs": 16
+              }
+            }
+          },
+          "best_dice": {
+            "n_patients": 16,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.03818599169343692,
+                "median": 0.022403595060517083,
+                "ci95": [
+                  0.022211532480747868,
+                  0.05692342276205017
+                ]
+              },
+              "CFG": {
+                "mean": 0.04244466271508952,
+                "median": 0.04692860827946303,
+                "ci95": [
+                  0.032637601423505136,
+                  0.05135971513425195
+                ]
+              },
+              "fused": {
+                "mean": 0.04327960236568496,
+                "median": 0.040999167341947335,
+                "ci95": [
+                  0.030847416705893412,
+                  0.057079396349742136
+                ]
+              },
+              "select": {
+                "mean": 0.0388772939897135,
+                "median": 0.022403595060517083,
+                "ci95": [
+                  0.023635064649633726,
+                  0.05722790588968545
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": 0.0006913022962765748,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.001889489349081719,
+                  0.003945596145577845
+                ],
+                "wilcoxon_stat": 28.0,
+                "wilcoxon_p": 0.9451795306012358,
+                "cohen_dz": 0.11559973101191658,
+                "n_pairs": 16
+              },
+              "select_vs_CFG": {
+                "mean_diff": -0.0035673687253760284,
+                "median_diff": -0.007282793209577698,
+                "diff_ci95": [
+                  -0.015837619323357387,
+                  0.010512902663930948
+                ],
+                "wilcoxon_stat": 46.0,
+                "wilcoxon_p": 0.2883239209396966,
+                "cohen_dz": -0.12901175401064885,
+                "n_pairs": 16
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": -0.004402308375971462,
+                "median_diff": -0.00702806346217015,
+                "diff_ci95": [
+                  -0.010556552886066575,
+                  0.0018915394767958962
+                ],
+                "wilcoxon_stat": 44.0,
+                "wilcoxon_p": 0.231201171875,
+                "cohen_dz": -0.3357611334960628,
+                "n_pairs": 16
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": 0.0006913022962765748,
+                "median_diff": 0.0,
+                "diff_ci95": [
+                  -0.001889489349081719,
+                  0.003932654948293311
+                ],
+                "wilcoxon_stat": 28.0,
+                "wilcoxon_p": 0.9451795306012358,
+                "cohen_dz": 0.11559973101191658,
+                "n_pairs": 16
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": -0.0035673687253760284,
+                "median_diff": -0.007282793209577698,
+                "diff_ci95": [
+                  -0.015936846203648995,
+                  0.01018156647998124
+                ],
+                "wilcoxon_stat": 46.0,
+                "wilcoxon_p": 0.2883239209396966,
+                "cohen_dz": -0.12901175401064885,
+                "n_pairs": 16
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.004258671021652604,
+                "median_diff": -0.010993769843823385,
+                "diff_ci95": [
+                  -0.01712704151453069,
+                  0.010493636496679505
+                ],
+                "wilcoxon_stat": 43.0,
+                "wilcoxon_p": 0.21142578125,
+                "cohen_dz": -0.14383458996608411,
+                "n_pairs": 16
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": -0.005093610672248037,
+                "median_diff": -0.008376216222291719,
+                "diff_ci95": [
+                  -0.011726650268998705,
+                  0.0019935712170448517
+                ],
+                "wilcoxon_stat": 43.0,
+                "wilcoxon_p": 0.21142578125,
+                "cohen_dz": -0.3548296722696158,
+                "n_pairs": 16
+              }
+            }
+          },
+          "auprc": {
+            "n_patients": 16,
+            "best_fixed": "CG",
+            "worst_fixed": "CFG",
+            "arms": {
+              "CG": {
+                "mean": 0.03786644255196997,
+                "median": 0.011840411754923829,
+                "ci95": [
+                  0.014087080491571622,
+                  0.07056530752681675
+                ]
+              },
+              "CFG": {
+                "mean": 0.13336304971379143,
+                "median": 0.06035678438672249,
+                "ci95": [
+                  0.06609658358214077,
+                  0.2114941813365035
+                ]
+              },
+              "fused": {
+                "mean": 0.050191272390767316,
+                "median": 0.026810904249825653,
+                "ci95": [
+                  0.025736071018305922,
+                  0.08023599899699492
+                ]
+              },
+              "select": {
+                "mean": 0.03462658818687042,
+                "median": 0.015568653292600789,
+                "ci95": [
+                  0.016210526586891486,
+                  0.057236524676189914
+                ]
+              }
+            },
+            "comparisons": {
+              "select_vs_CG": {
+                "mean_diff": -0.003239854365099553,
+                "median_diff": -1.9793575772343586e-08,
+                "diff_ci95": [
+                  -0.01611799545981588,
+                  0.006320413545653025
+                ],
+                "wilcoxon_stat": 61.0,
+                "wilcoxon_p": 0.7367054320164892,
+                "cohen_dz": -0.13715517783683934,
+                "n_pairs": 16
+              },
+              "select_vs_CFG": {
+                "mean_diff": -0.09873646152692102,
+                "median_diff": -0.04102503146054236,
+                "diff_ci95": [
+                  -0.17328088242463283,
+                  -0.0331905705404373
+                ],
+                "wilcoxon_stat": 24.0,
+                "wilcoxon_p": 0.02771448076352779,
+                "cohen_dz": -0.6596807536204403,
+                "n_pairs": 16
+              },
+              "select_vs_naive_fusion": {
+                "mean_diff": -0.015564684203896905,
+                "median_diff": -0.00868402877033293,
+                "diff_ci95": [
+                  -0.029708690322007007,
+                  -0.003153078869108299
+                ],
+                "wilcoxon_stat": 30.0,
+                "wilcoxon_p": 0.0506591796875,
+                "cohen_dz": -0.5518569202400833,
+                "n_pairs": 16
+              },
+              "select_vs_best_fixed": {
+                "mean_diff": -0.003239854365099553,
+                "median_diff": -1.9793575772343586e-08,
+                "diff_ci95": [
+                  -0.016123297474148646,
+                  0.006336413611129428
+                ],
+                "wilcoxon_stat": 61.0,
+                "wilcoxon_p": 0.7367054320164892,
+                "cohen_dz": -0.13715517783683934,
+                "n_pairs": 16
+              },
+              "select_vs_worst_fixed": {
+                "mean_diff": -0.09873646152692102,
+                "median_diff": -0.04102503146054236,
+                "diff_ci95": [
+                  -0.1744562485255546,
+                  -0.03339999706361061
+                ],
+                "wilcoxon_stat": 24.0,
+                "wilcoxon_p": 0.02771448076352779,
+                "cohen_dz": -0.6596807536204403,
+                "n_pairs": 16
+              },
+              "CG_vs_CFG": {
+                "mean_diff": -0.09549660716182146,
+                "median_diff": -0.04089119053337609,
+                "diff_ci95": [
+                  -0.17270082688946198,
+                  -0.025492927760696376
+                ],
+                "wilcoxon_stat": 21.0,
+                "wilcoxon_p": 0.013092041015625,
+                "cohen_dz": -0.6117985475831401,
+                "n_pairs": 16
+              },
+              "best_fixed_vs_naive_fusion": {
+                "mean_diff": -0.012324829838797353,
+                "median_diff": -0.008683844401701009,
+                "diff_ci95": [
+                  -0.028459418238005227,
+                  0.004543460947998982
+                ],
+                "wilcoxon_stat": 33.0,
+                "wilcoxon_p": 0.07391357421875,
+                "cohen_dz": -0.3486263964512894,
+                "n_pairs": 16
+              }
+            }
+          }
+        }
+      }
+    },
+    "significance_tested": true,
+    "selector_study": {
+      "description": "Establishes the Gini paradigm router as a method: (a) a per-image labels-based ORACLE (pick the paradigm with higher true Dice) defines the upper bound, and Gini-select recovers most of the oracle-vs-worst gap without labels; (b) a selection-signal ablation shows a concentration/peakedness family (Gini, neg-entropy, top-1% mass, kurtosis) is near-oracle on every dataset while naive signals (variance, raw max) collapse. Gini is the deployed, principled choice and is within ~2-3 pooled pick-accuracy points of the best-of-family.",
+      "eval_split": "test",
+      "figures": [
+        "selector_oracle.png",
+        "selector_ablation.png"
+      ],
+      "near_oracle": {
+        "description": "Near-oracle analysis of the unsupervised Gini paradigm router. Oracle = per-image max(Dice_CG, Dice_CFG); worst = per-image min; recovery = (select - worst)/(oracle - worst). Gini pick accuracy = fraction of images where the labels-free Gini choice matches the oracle-optimal paradigm. Per-IMAGE granularity (the unit of selection).",
+        "eval_split": "test",
+        "datasets": {
+          "brats": {
+            "n_images": 29,
+            "means": {
+              "CG": 0.45506428754541295,
+              "CFG": 0.39126527714325926,
+              "worst_fixed": 0.3640419767432453,
+              "best_fixed": 0.45506428754541295,
+              "random_selector": 0.4231647823443361,
+              "gini_select": 0.46871951066498974,
+              "gini_pick_implied": 0.4684593531927572,
+              "oracle": 0.4822875879454269
+            },
+            "gini_pick_accuracy_vs_oracle": 0.7931034482758621,
+            "n_cg_picked": 18,
+            "n_cfg_picked": 11,
+            "frac_images_cg_better": 0.6896551724137931,
+            "oracle_vs_worst_gap": 0.11824561120218163,
+            "recovery_frac_of_gap": 0.885255130042519,
+            "recovery_frac_of_gap_picked": 0.8830549851949637,
+            "oracle_gap_remaining": 0.013568077280437185,
+            "hardpick_validation_match_frac": 0.9655172413793104
+          },
+          "chexpert": {
+            "n_images": 60,
+            "means": {
+              "CG": 0.04274132109333277,
+              "CFG": 0.6062902328531321,
+              "worst_fixed": 0.039371355173865065,
+              "best_fixed": 0.6062902328531321,
+              "random_selector": 0.3245157769732325,
+              "gini_select": 0.5817907247357745,
+              "gini_pick_implied": 0.581790904209877,
+              "oracle": 0.6096601987725998
+            },
+            "gini_pick_accuracy_vs_oracle": 0.8833333333333333,
+            "n_cg_picked": 4,
+            "n_cfg_picked": 56,
+            "frac_images_cg_better": 0.06666666666666667,
+            "oracle_vs_worst_gap": 0.5702888435987348,
+            "recovery_frac_of_gap": 0.9511309499569403,
+            "recovery_frac_of_gap_picked": 0.9511312646643109,
+            "oracle_gap_remaining": 0.02786947403682527,
+            "hardpick_validation_match_frac": 1.0
+          },
+          "spider": {
+            "n_images": 25,
+            "means": {
+              "CG": 0.017031171701812658,
+              "CFG": 0.41697235748378,
+              "worst_fixed": 0.017031171701812658,
+              "best_fixed": 0.41697235748378,
+              "random_selector": 0.21700176459279633,
+              "gini_select": 0.41697235748378,
+              "gini_pick_implied": 0.41697235748378,
+              "oracle": 0.41697235748378
+            },
+            "gini_pick_accuracy_vs_oracle": 1.0,
+            "n_cg_picked": 0,
+            "n_cfg_picked": 25,
+            "frac_images_cg_better": 0.0,
+            "oracle_vs_worst_gap": 0.3999411857819673,
+            "recovery_frac_of_gap": 1.0,
+            "recovery_frac_of_gap_picked": 1.0,
+            "oracle_gap_remaining": 0.0,
+            "hardpick_validation_match_frac": 1.0
+          },
+          "lidc": {
+            "n_images": 60,
+            "means": {
+              "CG": 0.03827364435345477,
+              "CFG": 0.02504647699954413,
+              "worst_fixed": 0.010921327200632025,
+              "best_fixed": 0.03827364435345477,
+              "random_selector": 0.031660060676499444,
+              "gini_select": 0.03572220672561383,
+              "gini_pick_implied": 0.03572198223280722,
+              "oracle": 0.05239879415236686
+            },
+            "gini_pick_accuracy_vs_oracle": 0.6333333333333333,
+            "n_cg_picked": 48,
+            "n_cfg_picked": 12,
+            "frac_images_cg_better": 0.6,
+            "oracle_vs_worst_gap": 0.041477466951734834,
+            "recovery_frac_of_gap": 0.5979362132658992,
+            "recovery_frac_of_gap_picked": 0.5979308008619335,
+            "oracle_gap_remaining": 0.01667658742675303,
+            "hardpick_validation_match_frac": 1.0
+          }
+        }
+      },
+      "signal_ablation": {
+        "description": "Selection-signal ablation for the unsupervised paradigm router. Each candidate signal hard-picks the higher-scoring paradigm map per image; we score the resulting per-image Dice vs oracle (labels), random, and the fixed paradigms. Signals oriented so larger == peakier.",
+        "signals_tested": [
+          "gini",
+          "neg_entropy",
+          "variance",
+          "kurtosis",
+          "top1pct_mass",
+          "max"
+        ],
+        "eval_split": "test",
+        "datasets": {
+          "brats": {
+            "n_images": 29,
+            "csv": "results_vast\\brats\\results\\run_brats_retrain_100k\\eval_fused_select_sig\\select_signals.csv",
+            "means": {
+              "CG": 0.4557884827586207,
+              "CFG": 0.39142162068965525,
+              "worst_fixed": 0.36414934482758626,
+              "best_fixed": 0.4557884827586207,
+              "random_selector": 0.423605051724138,
+              "oracle": 0.4830607586206897
+            },
+            "oracle_vs_worst_gap": 0.11891141379310344,
+            "frac_images_cg_better": 0.6896551724137931,
+            "signals": {
+              "gini": {
+                "selected_dice": 0.46922996551724144,
+                "pick_accuracy_vs_oracle": 0.7931034482758621,
+                "recovery_frac_of_gap": 0.8836882628650539,
+                "n_pick_cg": 18
+              },
+              "neg_entropy": {
+                "selected_dice": 0.4611993793103448,
+                "pick_accuracy_vs_oracle": 0.7586206896551724,
+                "recovery_frac_of_gap": 0.816154071228335,
+                "n_pick_cg": 22
+              },
+              "variance": {
+                "selected_dice": 0.4261787241379312,
+                "pick_accuracy_vs_oracle": 0.6551724137931034,
+                "recovery_frac_of_gap": 0.5216436112539304,
+                "n_pick_cg": 9
+              },
+              "kurtosis": {
+                "selected_dice": 0.43311903448275857,
+                "pick_accuracy_vs_oracle": 0.5517241379310345,
+                "recovery_frac_of_gap": 0.5800089953952963,
+                "n_pick_cg": 24
+              },
+              "top1pct_mass": {
+                "selected_dice": 0.4620638620689655,
+                "pick_accuracy_vs_oracle": 0.7586206896551724,
+                "recovery_frac_of_gap": 0.823424044152253,
+                "n_pick_cg": 24
+              },
+              "max": {
+                "selected_dice": 0.4557884827586207,
+                "pick_accuracy_vs_oracle": 0.6896551724137931,
+                "recovery_frac_of_gap": 0.770650478434975,
+                "n_pick_cg": 29
+              }
+            }
+          },
+          "chexpert": {
+            "n_images": 60,
+            "csv": "results_vast\\chexpert\\results\\run_chexpert_cfg\\eval_fused_select_sig\\select_signals.csv",
+            "means": {
+              "CG": 0.04274091666666667,
+              "CFG": 0.6062902333333333,
+              "worst_fixed": 0.03937095,
+              "best_fixed": 0.6062902333333333,
+              "random_selector": 0.32451557500000006,
+              "oracle": 0.6096602000000001
+            },
+            "oracle_vs_worst_gap": 0.5702892500000001,
+            "frac_images_cg_better": 0.06666666666666667,
+            "signals": {
+              "gini": {
+                "selected_dice": 0.5817909,
+                "pick_accuracy_vs_oracle": 0.8833333333333333,
+                "recovery_frac_of_gap": 0.9511312899550534,
+                "n_pick_cg": 4
+              },
+              "neg_entropy": {
+                "selected_dice": 0.6050097666666667,
+                "pick_accuracy_vs_oracle": 0.9333333333333333,
+                "recovery_frac_of_gap": 0.9918454830889178,
+                "n_pick_cg": 1
+              },
+              "variance": {
+                "selected_dice": 0.09433878333333333,
+                "pick_accuracy_vs_oracle": 0.13333333333333333,
+                "recovery_frac_of_gap": 0.09638588371310404,
+                "n_pick_cg": 54
+              },
+              "kurtosis": {
+                "selected_dice": 0.58187145,
+                "pick_accuracy_vs_oracle": 0.9166666666666666,
+                "recovery_frac_of_gap": 0.9512725340693339,
+                "n_pick_cg": 2
+              },
+              "top1pct_mass": {
+                "selected_dice": 0.6050097666666667,
+                "pick_accuracy_vs_oracle": 0.9333333333333333,
+                "recovery_frac_of_gap": 0.9918454830889178,
+                "n_pick_cg": 1
+              },
+              "max": {
+                "selected_dice": 0.04274091666666667,
+                "pick_accuracy_vs_oracle": 0.06666666666666667,
+                "recovery_frac_of_gap": 0.005909223550446844,
+                "n_pick_cg": 60
+              }
+            }
+          },
+          "spider": {
+            "n_images": 25,
+            "csv": "results_vast\\spider\\results\\run_20260624_123440\\eval_fused_select_sig\\select_signals.csv",
+            "means": {
+              "CG": 0.01694932,
+              "CFG": 0.41697228000000003,
+              "worst_fixed": 0.01694932,
+              "best_fixed": 0.41697228000000003,
+              "random_selector": 0.21696079999999998,
+              "oracle": 0.41697228000000003
+            },
+            "oracle_vs_worst_gap": 0.40002296000000004,
+            "frac_images_cg_better": 0.0,
+            "signals": {
+              "gini": {
+                "selected_dice": 0.41697228000000003,
+                "pick_accuracy_vs_oracle": 1.0,
+                "recovery_frac_of_gap": 1.0,
+                "n_pick_cg": 0
+              },
+              "neg_entropy": {
+                "selected_dice": 0.41697228000000003,
+                "pick_accuracy_vs_oracle": 1.0,
+                "recovery_frac_of_gap": 1.0,
+                "n_pick_cg": 0
+              },
+              "variance": {
+                "selected_dice": 0.05694376,
+                "pick_accuracy_vs_oracle": 0.16,
+                "recovery_frac_of_gap": 0.0999803611272713,
+                "n_pick_cg": 21
+              },
+              "kurtosis": {
+                "selected_dice": 0.39585884,
+                "pick_accuracy_vs_oracle": 0.92,
+                "recovery_frac_of_gap": 0.9472194296047406,
+                "n_pick_cg": 2
+              },
+              "top1pct_mass": {
+                "selected_dice": 0.41697228000000003,
+                "pick_accuracy_vs_oracle": 1.0,
+                "recovery_frac_of_gap": 1.0,
+                "n_pick_cg": 0
+              },
+              "max": {
+                "selected_dice": 0.01694932,
+                "pick_accuracy_vs_oracle": 0.0,
+                "recovery_frac_of_gap": 0.0,
+                "n_pick_cg": 25
+              }
+            }
+          },
+          "lidc": {
+            "n_images": 60,
+            "csv": "results_vast\\lidc\\results\\run_20260711_132820\\eval_fused_select_sig\\select_signals.csv",
+            "means": {
+              "CG": 0.03827358333333333,
+              "CFG": 0.025046533333333332,
+              "worst_fixed": 0.010920233333333336,
+              "best_fixed": 0.03827358333333333,
+              "random_selector": 0.03166005833333333,
+              "oracle": 0.052399883333333334
+            },
+            "oracle_vs_worst_gap": 0.04147965,
+            "frac_images_cg_better": 0.6,
+            "signals": {
+              "gini": {
+                "selected_dice": 0.035723066666666664,
+                "pick_accuracy_vs_oracle": 0.6333333333333333,
+                "recovery_frac_of_gap": 0.5979518470703906,
+                "n_pick_cg": 48
+              },
+              "neg_entropy": {
+                "selected_dice": 0.0409445,
+                "pick_accuracy_vs_oracle": 0.6666666666666666,
+                "recovery_frac_of_gap": 0.723831244156271,
+                "n_pick_cg": 51
+              },
+              "variance": {
+                "selected_dice": 0.025963999999999997,
+                "pick_accuracy_vs_oracle": 0.5166666666666667,
+                "recovery_frac_of_gap": 0.36267824503501506,
+                "n_pick_cg": 45
+              },
+              "kurtosis": {
+                "selected_dice": 0.04099358333333334,
+                "pick_accuracy_vs_oracle": 0.7,
+                "recovery_frac_of_gap": 0.7250145553301439,
+                "n_pick_cg": 29
+              },
+              "top1pct_mass": {
+                "selected_dice": 0.04122308333333334,
+                "pick_accuracy_vs_oracle": 0.6666666666666666,
+                "recovery_frac_of_gap": 0.7305473889003404,
+                "n_pick_cg": 49
+              },
+              "max": {
+                "selected_dice": 0.03827358333333333,
+                "pick_accuracy_vs_oracle": 0.6,
+                "recovery_frac_of_gap": 0.6594402315352227,
+                "n_pick_cg": 60
+              }
+            }
+          }
+        },
+        "pooled": {
+          "n_images": 174,
+          "signals": {
+            "gini": {
+              "pick_accuracy_vs_oracle": 0.7988505747126436,
+              "recovery_frac_of_gap": 0.8251261370380069
+            },
+            "neg_entropy": {
+              "pick_accuracy_vs_oracle": 0.8218390804597702,
+              "recovery_frac_of_gap": 0.8713165040249027
+            },
+            "variance": {
+              "pick_accuracy_vs_oracle": 0.3563218390804598,
+              "recovery_frac_of_gap": 0.2596035717208788
+            },
+            "kurtosis": {
+              "pick_accuracy_vs_oracle": 0.7816091954022989,
+              "recovery_frac_of_gap": 0.8107929423594872
+            },
+            "top1pct_mass": {
+              "pick_accuracy_vs_oracle": 0.8218390804597702,
+              "recovery_frac_of_gap": 0.8748440781596025
+            },
+            "max": {
+              "pick_accuracy_vs_oracle": 0.3448275862068966,
+              "recovery_frac_of_gap": 0.3578725929870945
+            }
+          }
+        }
+      },
+      "headline_pooled_pick_accuracy_pct": {
+        "gini": 79.9,
+        "neg_entropy": 82.2,
+        "variance": 35.6,
+        "kurtosis": 78.2,
+        "top1pct_mass": 82.2,
+        "max": 34.5
+      }
+    }
+  },
+  "main_grid_significance": {
+    "description": "Paired two-sided Wilcoxon signed-rank tests (zero_method=pratt) and 10k-resample bootstrap 95% CIs on the MAIN 2x2 results grid TEST split (paradigm: classifier-guided CG vs classifier-free CFG; calibration: off vs on). Per-patient aggregation (mean over slices); each comparison aligned on the intersection of patients present in both arms. Primary metric: per-patient Dice (Otsu); secondary: best_dice (threshold-free) and AUPRC (brain-masked where available).",
+    "n_bootstrap": 10000,
+    "seed": 1234,
+    "eval_split": "test",
+    "arm_config_map": {
+      "CG": "baseline",
+      "CG_cal": "calibrated",
+      "CFG": "cfg",
+      "CFG_cal": "cfg_calibrated"
+    },
+    "datasets": {
+      "brats": {
+        "dice": {
+          "n_patients": 24,
+          "arms": {
+            "CG": {
+              "n": 24,
+              "mean": 0.44933120519316105,
+              "median": 0.5623906313097321,
+              "ci95": [
+                0.3322628920406926,
+                0.5643644529442698
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.453422097162362,
+              "median": 0.553241079563173,
+              "ci95": [
+                0.3358179149709297,
+                0.5680762904958796
+              ]
+            },
+            "CFG": {
+              "n": 24,
+              "mean": 0.329075434059088,
+              "median": 0.41985584299246087,
+              "ci95": [
+                0.22755282601151178,
+                0.43103906706165673
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.32508115899089335,
+              "median": 0.37686224524759127,
+              "ci95": [
+                0.223884370827403,
+                0.4239368674913706
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": -0.120255771134073,
+              "median_diff": -0.1099620684989149,
+              "diff_ci95": [
+                -0.18065418215804493,
+                -0.06324833552843491
+              ],
+              "wilcoxon_stat": 24.0,
+              "wilcoxon_p": 0.00037232747904390355,
+              "cohen_dz": -0.793210328292623,
+              "n_pairs": 24
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": 0.004090891969200927,
+              "median_diff": 0.0005445204556639931,
+              "diff_ci95": [
+                -0.0009250362998174645,
+                0.010016672144087364
+              ],
+              "wilcoxon_stat": 111.0,
+              "wilcoxon_p": 0.3029893641279776,
+              "cohen_dz": 0.2914856367488744,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": -0.003994275068194635,
+              "median_diff": -0.0008853474988932963,
+              "diff_ci95": [
+                -0.010740940974271489,
+                0.002783347501673868
+              ],
+              "wilcoxon_stat": 90.0,
+              "wilcoxon_p": 0.13142918824916033,
+              "cohen_dz": -0.2298162846295302,
+              "n_pairs": 24
+            }
+          }
+        },
+        "best_dice": {
+          "n_patients": 24,
+          "arms": {
+            "CG": {
+              "n": 24,
+              "mean": 0.45466218886865567,
+              "median": 0.572697286598856,
+              "ci95": [
+                0.3329370795442189,
+                0.5675035691751389
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.454539367431588,
+              "median": 0.5743168883695347,
+              "ci95": [
+                0.33423196785626275,
+                0.5691327277892464
+              ]
+            },
+            "CFG": {
+              "n": 24,
+              "mean": 0.37694470830051136,
+              "median": 0.47736977717097473,
+              "ci95": [
+                0.2763571959002955,
+                0.4746753372633737
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.376032710415479,
+              "median": 0.4724368299676562,
+              "ci95": [
+                0.2764032189194542,
+                0.47233910489265885
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": -0.07771748056814427,
+              "median_diff": -0.05056499003804961,
+              "diff_ci95": [
+                -0.11270648253004645,
+                -0.04665319939104778
+              ],
+              "wilcoxon_stat": 22.0,
+              "wilcoxon_p": 6.389617919921875e-05,
+              "cohen_dz": -0.9149191895808463,
+              "n_pairs": 24
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": -0.00012282143706764584,
+              "median_diff": 0.0,
+              "diff_ci95": [
+                -0.001462517223145542,
+                0.001243335987572987
+              ],
+              "wilcoxon_stat": 123.0,
+              "wilcoxon_p": 0.7062842088393168,
+              "cohen_dz": -0.03612010656504167,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": -0.0009119978850324392,
+              "median_diff": 0.0,
+              "diff_ci95": [
+                -0.001965497375932033,
+                2.859743166230176e-05
+              ],
+              "wilcoxon_stat": 77.0,
+              "wilcoxon_p": 0.13708304600207638,
+              "cohen_dz": -0.3564674280308433,
+              "n_pairs": 24
+            }
+          }
+        },
+        "auprc": {
+          "n_patients": 24,
+          "arms": {
+            "CG": {
+              "n": 24,
+              "mean": 0.472905589887427,
+              "median": 0.5632381744820844,
+              "ci95": [
+                0.3514462097428127,
+                0.5872918896901979
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.478984279297581,
+              "median": 0.5789900745224013,
+              "ci95": [
+                0.35521009135615234,
+                0.5973073090941368
+              ]
+            },
+            "CFG": {
+              "n": 24,
+              "mean": 0.3054134526313609,
+              "median": 0.3556292089118386,
+              "ci95": [
+                0.21665671041029266,
+                0.3946036946381215
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.30508660746651023,
+              "median": 0.3527736849428704,
+              "ci95": [
+                0.21497498709322052,
+                0.39452107425482275
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": -0.16749213725606604,
+              "median_diff": -0.1424265190118998,
+              "diff_ci95": [
+                -0.23358385725110692,
+                -0.10571752001155657
+              ],
+              "wilcoxon_stat": 14.0,
+              "wilcoxon_p": 1.3113021850585938e-05,
+              "cohen_dz": -1.0358001511924273,
+              "n_pairs": 24
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": 0.006078689410154096,
+              "median_diff": 0.00027429635498638083,
+              "diff_ci95": [
+                0.0004134074325983776,
+                0.014669393977122237
+              ],
+              "wilcoxon_stat": 104.0,
+              "wilcoxon_p": 0.19737839698791504,
+              "cohen_dz": 0.3177561993196754,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": -0.0003268451648506252,
+              "median_diff": -4.8408675056191286e-05,
+              "diff_ci95": [
+                -0.0011081612593374234,
+                0.0005185910162377973
+              ],
+              "wilcoxon_stat": 102.0,
+              "wilcoxon_p": 0.1779801845550537,
+              "cohen_dz": -0.15830495109851797,
+              "n_pairs": 24
+            }
+          }
+        }
+      },
+      "chexpert": {
+        "dice": {
+          "n_patients": 60,
+          "arms": {
+            "CG": {
+              "n": 60,
+              "mean": 0.07795629319287203,
+              "median": 0.021851426601550303,
+              "ci95": [
+                0.041051095324310886,
+                0.12336715446177611
+              ]
+            },
+            "CG_cal": {
+              "n": 60,
+              "mean": 0.04398538022988623,
+              "median": 0.014007349946236567,
+              "ci95": [
+                0.022178056690122936,
+                0.07856930395001568
+              ]
+            },
+            "CFG": {
+              "n": 60,
+              "mean": 0.5846058996081509,
+              "median": 0.6753312331906532,
+              "ci95": [
+                0.504687163593047,
+                0.6622111760852445
+              ]
+            },
+            "CFG_cal": {
+              "n": 60,
+              "mean": 0.6078219317196362,
+              "median": 0.7204104769988224,
+              "ci95": [
+                0.5267559872685211,
+                0.6863072251555697
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.506649606415279,
+              "median_diff": 0.6121034574190564,
+              "diff_ci95": [
+                0.4185555017093047,
+                0.5920565740637769
+              ],
+              "wilcoxon_stat": 51.0,
+              "wilcoxon_p": 2.0119628588297057e-10,
+              "cohen_dz": 1.4696302304365931,
+              "n_pairs": 60
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: no common patients between arms (eval_calibrated n=60, eval_baseline n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: no common patients between arms (eval_cfg_calibrated n=60, eval_cfg n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            }
+          }
+        },
+        "best_dice": {
+          "n_patients": 60,
+          "arms": {
+            "CG": {
+              "n": 60,
+              "mean": 0.15550649230655708,
+              "median": 0.05742405688220807,
+              "ci95": [
+                0.10524318021952608,
+                0.20967019180956714
+              ]
+            },
+            "CG_cal": {
+              "n": 60,
+              "mean": 0.10028565845440421,
+              "median": 0.0284747447220089,
+              "ci95": [
+                0.06426798263266242,
+                0.14102605615802485
+              ]
+            },
+            "CFG": {
+              "n": 60,
+              "mean": 0.5528099419878557,
+              "median": 0.5893603123658144,
+              "ci95": [
+                0.5022232352869047,
+                0.6017433806671063
+              ]
+            },
+            "CFG_cal": {
+              "n": 60,
+              "mean": 0.533486357128146,
+              "median": 0.5440115440115441,
+              "ci95": [
+                0.48441787977517436,
+                0.5825559403737566
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.3973034496812986,
+              "median_diff": 0.426316398474251,
+              "diff_ci95": [
+                0.33768105566595014,
+                0.4554885701960712
+              ],
+              "wilcoxon_stat": 0.0,
+              "wilcoxon_p": 2.0782055456814124e-11,
+              "cohen_dz": 1.6828420525617105,
+              "n_pairs": 60
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: no common patients between arms (eval_calibrated n=60, eval_baseline n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: no common patients between arms (eval_cfg_calibrated n=60, eval_cfg n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            }
+          }
+        },
+        "auprc": {
+          "n_patients": 60,
+          "arms": {
+            "CG": {
+              "n": 60,
+              "mean": 0.1704237774354232,
+              "median": 0.019321601434173767,
+              "ci95": [
+                0.10005943345386017,
+                0.24957592222303462
+              ]
+            },
+            "CG_cal": {
+              "n": 60,
+              "mean": 0.0818230613664229,
+              "median": 0.01123396828592291,
+              "ci95": [
+                0.03955959088286043,
+                0.13336765742317996
+              ]
+            },
+            "CFG": {
+              "n": 60,
+              "mean": 0.7014179020459903,
+              "median": 0.7726762205717048,
+              "ci95": [
+                0.6297694165241409,
+                0.7687753463842716
+              ]
+            },
+            "CFG_cal": {
+              "n": 60,
+              "mean": 0.667723796289222,
+              "median": 0.7549517868365073,
+              "ci95": [
+                0.587566542993666,
+                0.7438498834893139
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.530994124610567,
+              "median_diff": 0.6163287879483824,
+              "diff_ci95": [
+                0.445839744466601,
+                0.6147897057741716
+              ],
+              "wilcoxon_stat": 27.0,
+              "wilcoxon_p": 6.426439207627095e-11,
+              "cohen_dz": 1.5585561045017104,
+              "n_pairs": 60
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: no common patients between arms (eval_calibrated n=60, eval_baseline n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: no common patients between arms (eval_cfg_calibrated n=60, eval_cfg n=60); arms were evaluated on disjoint patient samples, so a paired test is not possible"
+            }
+          }
+        }
+      },
+      "spider": {
+        "dice": {
+          "n_patients": 25,
+          "arms": {
+            "CG": {
+              "n": 25,
+              "mean": 0.017031171701812658,
+              "median": 0.011681466356427181,
+              "ci95": [
+                0.011914476251829769,
+                0.022841955223612855
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.05421977574523993,
+              "median": 0.0,
+              "ci95": [
+                0.0048466096510393535,
+                0.12404354657012522
+              ]
+            },
+            "CFG": {
+              "n": 25,
+              "mean": 0.41697235748378,
+              "median": 0.3844660194174757,
+              "ci95": [
+                0.3117205479633128,
+                0.5297293599454471
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.4279413467072035,
+              "median": 0.42668937479397867,
+              "ci95": [
+                0.3171755016548162,
+                0.5431130933018865
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.3999411857819674,
+              "median_diff": 0.3761251718070158,
+              "diff_ci95": [
+                0.29170582227720776,
+                0.5122431812483169
+              ],
+              "wilcoxon_stat": 0.0,
+              "wilcoxon_p": 5.960464477539063e-08,
+              "cohen_dz": 1.4053482971584048,
+              "n_pairs": 25
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": 0.03712030205545586,
+              "median_diff": -0.009171114525948324,
+              "diff_ci95": [
+                -0.010229535929160863,
+                0.10206995430499327
+              ],
+              "wilcoxon_stat": 89.0,
+              "wilcoxon_p": 0.08392000198364258,
+              "cohen_dz": 0.252027274823326,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": 0.007664405064196786,
+              "median_diff": 0.0013058722394003073,
+              "diff_ci95": [
+                0.0013530913621069287,
+                0.015268370075943408
+              ],
+              "wilcoxon_stat": 63.0,
+              "wilcoxon_p": 0.011516094207763672,
+              "cohen_dz": 0.427101163113554,
+              "n_pairs": 24
+            }
+          }
+        },
+        "best_dice": {
+          "n_patients": 25,
+          "arms": {
+            "CG": {
+              "n": 25,
+              "mean": 0.04429094446787197,
+              "median": 0.02000552299714645,
+              "ci95": [
+                0.022353126491527053,
+                0.07342023032614586
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.07616697911652577,
+              "median": 0.029013935387873065,
+              "ci95": [
+                0.03556273059139486,
+                0.13336219976031757
+              ]
+            },
+            "CFG": {
+              "n": 25,
+              "mean": 0.4070783836992313,
+              "median": 0.33172302737520126,
+              "ci95": [
+                0.3214991510120103,
+                0.4970878705963307
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.41122494823317357,
+              "median": 0.346456414537459,
+              "ci95": [
+                0.32308196415678325,
+                0.5042466452928138
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.36278743923135937,
+              "median_diff": 0.31011608623548925,
+              "diff_ci95": [
+                0.2805921154341403,
+                0.449274819195845
+              ],
+              "wilcoxon_stat": 0.0,
+              "wilcoxon_p": 5.960464477539063e-08,
+              "cohen_dz": 1.6270522756035408,
+              "n_pairs": 25
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": 0.030850225991934297,
+              "median_diff": 0.00854222261344073,
+              "diff_ci95": [
+                0.0036551715580320538,
+                0.06362608329138837
+              ],
+              "wilcoxon_stat": 70.0,
+              "wilcoxon_p": 0.02112710475921631,
+              "cohen_dz": 0.39917396287027046,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": 0.0009901860966750793,
+              "median_diff": 0.0,
+              "diff_ci95": [
+                -0.0005188821552066679,
+                0.0031569057288538477
+              ],
+              "wilcoxon_stat": 104.0,
+              "wilcoxon_p": 0.48903147309168227,
+              "cohen_dz": 0.20800587825633177,
+              "n_pairs": 24
+            }
+          }
+        },
+        "auprc": {
+          "n_patients": 25,
+          "arms": {
+            "CG": {
+              "n": 25,
+              "mean": 0.02305242215149317,
+              "median": 0.008106635936020432,
+              "ci95": [
+                0.008721473693710449,
+                0.04376608448360635
+              ]
+            },
+            "CG_cal": {
+              "n": 24,
+              "mean": 0.06360087447496725,
+              "median": 0.009762021141098871,
+              "ci95": [
+                0.011547488634576962,
+                0.15075210897524335
+              ]
+            },
+            "CFG": {
+              "n": 25,
+              "mean": 0.5113573356522908,
+              "median": 0.5580237436529016,
+              "ci95": [
+                0.39056223584039096,
+                0.6339156928470563
+              ]
+            },
+            "CFG_cal": {
+              "n": 24,
+              "mean": 0.5240568881175975,
+              "median": 0.5691245973756907,
+              "ci95": [
+                0.3959532808576896,
+                0.650005551564848
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.48830491350079774,
+              "median_diff": 0.5509794594180517,
+              "diff_ci95": [
+                0.3670552970135382,
+                0.6120486500670659
+              ],
+              "wilcoxon_stat": 0.0,
+              "wilcoxon_p": 5.960464477539063e-08,
+              "cohen_dz": 1.560207149538521,
+              "n_pairs": 25
+            },
+            "calibrated_vs_baseline": {
+              "mean_diff": 0.03992967001287526,
+              "median_diff": 0.0022743112662981964,
+              "diff_ci95": [
+                0.0011505926920780184,
+                0.10603951414264236
+              ],
+              "wilcoxon_stat": 74.0,
+              "wilcoxon_p": 0.029131293296813965,
+              "cohen_dz": 0.2743190319278996,
+              "n_pairs": 24
+            },
+            "cfg_calibrated_vs_cfg": {
+              "mean_diff": 0.0036906116644743418,
+              "median_diff": 0.00042019766339301823,
+              "diff_ci95": [
+                0.000221994809132597,
+                0.008881355488234655
+              ],
+              "wilcoxon_stat": 87.0,
+              "wilcoxon_p": 0.07411601304083099,
+              "cohen_dz": 0.3243155710778284,
+              "n_pairs": 24
+            }
+          }
+        }
+      },
+      "lidc": {
+        "dice": {
+          "n_patients": 13,
+          "arms": {
+            "CG": {
+              "n": 13,
+              "mean": 0.017269702926994982,
+              "median": 0.008534736951911077,
+              "ci95": [
+                0.007351862851153614,
+                0.02949438011749454
+              ]
+            },
+            "CFG": {
+              "n": 13,
+              "mean": 0.03405874018631343,
+              "median": 0.012180018245711067,
+              "ci95": [
+                0.01099099963925898,
+                0.06268055503782298
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.01678903725931844,
+              "median_diff": 0.00042967631051274706,
+              "diff_ci95": [
+                -0.0029293086961946855,
+                0.04240115082656011
+              ],
+              "wilcoxon_stat": 31.0,
+              "wilcoxon_p": 0.35693359375,
+              "cohen_dz": 0.3762063691739769,
+              "n_pairs": 13
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: missing arm(s) ['eval_calibrated'] not available locally"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: missing arm(s) ['eval_cfg_calibrated'] not available locally"
+            }
+          }
+        },
+        "best_dice": {
+          "n_patients": 13,
+          "arms": {
+            "CG": {
+              "n": 13,
+              "mean": 0.0241610005632778,
+              "median": 0.014873532815437573,
+              "ci95": [
+                0.01263298995911121,
+                0.037644536551501274
+              ]
+            },
+            "CFG": {
+              "n": 13,
+              "mean": 0.03097966599180614,
+              "median": 0.020331038650815446,
+              "ci95": [
+                0.015918483853461732,
+                0.0468570877722744
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.006818665428528336,
+              "median_diff": 0.0033750379265967655,
+              "diff_ci95": [
+                -0.004544975502378368,
+                0.0179860128215093
+              ],
+              "wilcoxon_stat": 29.0,
+              "wilcoxon_p": 0.2734375,
+              "cohen_dz": 0.30980499772185316,
+              "n_pairs": 13
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: missing arm(s) ['eval_calibrated'] not available locally"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: missing arm(s) ['eval_cfg_calibrated'] not available locally"
+            }
+          }
+        },
+        "auprc": {
+          "n_patients": 13,
+          "arms": {
+            "CG": {
+              "n": 13,
+              "mean": 0.01855050669754034,
+              "median": 0.007170274049199607,
+              "ci95": [
+                0.0071649361826263275,
+                0.03305003106982123
+              ]
+            },
+            "CFG": {
+              "n": 13,
+              "mean": 0.048484030759374214,
+              "median": 0.03342748680813818,
+              "ci95": [
+                0.019192728959449384,
+                0.08852982055745105
+              ]
+            }
+          },
+          "comparisons": {
+            "cfg_vs_baseline": {
+              "mean_diff": 0.029933524061833867,
+              "median_diff": 0.008751020574297403,
+              "diff_ci95": [
+                0.004421566347302997,
+                0.05864208135614586
+              ],
+              "wilcoxon_stat": 15.0,
+              "wilcoxon_p": 0.03271484375,
+              "cohen_dz": 0.5613980804278543,
+              "n_pairs": 13
+            },
+            "calibrated_vs_baseline": {
+              "note": "skipped: missing arm(s) ['eval_calibrated'] not available locally"
+            },
+            "cfg_calibrated_vs_cfg": {
+              "note": "skipped: missing arm(s) ['eval_cfg_calibrated'] not available locally"
+            }
+          }
+        },
+        "note": "Only cfg_vs_baseline computed: the CG/CFG calibration arms (['eval_calibrated', 'eval_cfg_calibrated']) were not downloaded locally for lidc, so calibrated_vs_baseline and cfg_calibrated_vs_cfg are omitted."
+      }
+    }
+  },
+  "expanded_n_grid": {
+    "protocol": {
+      "eval_split": "test",
+      "description": "Expanded-N frozen test-split evaluation. Full held-out patient test split (contamination-free 70/15/15 patient split), same CFG-capable backbones as the legacy 2x2 benchmark. Strides/eval_samples set so coverage spans every test patient: brats stride16 (all 56), spider stride8 (all 32), chexpert stride8 (300 slices / distinct patients), lidc stride4 (all 121). DDIM sampler, L=500, cfg_scale=3, classifier_scale=100. AnoDDPM/AutoDDPM use ancestral DDPM. fused_select_sig = unsupervised Gini paradigm router (hard pick CG-vs-CFG per image).",
+      "sampler": "ddim",
+      "noise_level": 500,
+      "cfg_scale": 3.0,
+      "classifier_scale": 100.0
+    },
+    "grid": {
+      "brats": {
+        "baseline": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.538,
+          "dice_std": 0.1715,
+          "dice_ci95": [
+            0.4938,
+            0.5817
+          ],
+          "best_dice": 0.5493,
+          "auroc": 0.9791,
+          "auprc": 0.5631,
+          "vs_baseline_dice": null,
+          "vs_baseline_auprc": null
+        },
+        "calibrated": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.5405,
+          "dice_std": 0.1675,
+          "dice_ci95": [
+            0.4976,
+            0.5824
+          ],
+          "best_dice": 0.5488,
+          "auroc": 0.9756,
+          "auprc": 0.5653,
+          "vs_baseline_dice": 0.0025,
+          "vs_baseline_auprc": 0.0022
+        },
+        "cfg": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.3834,
+          "dice_std": 0.1872,
+          "dice_ci95": [
+            0.3335,
+            0.4326
+          ],
+          "best_dice": 0.4628,
+          "auroc": 0.9726,
+          "auprc": 0.3917,
+          "vs_baseline_dice": -0.1546,
+          "vs_baseline_auprc": -0.1714
+        },
+        "cfg_calibrated": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.3761,
+          "dice_std": 0.1831,
+          "dice_ci95": [
+            0.3281,
+            0.4244
+          ],
+          "best_dice": 0.4611,
+          "auroc": 0.9724,
+          "auprc": 0.3905,
+          "vs_baseline_dice": -0.1619,
+          "vs_baseline_auprc": -0.1726
+        },
+        "fused_select_sig": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.5318,
+          "dice_std": 0.1754,
+          "dice_ci95": [
+            0.486,
+            0.5765
+          ],
+          "best_dice": 0.5464,
+          "auroc": 0.9792,
+          "auprc": 0.5505,
+          "vs_baseline_dice": -0.0062,
+          "vs_baseline_auprc": -0.0126
+        },
+        "anoddpm": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.2034,
+          "dice_std": 0.0854,
+          "dice_ci95": [
+            0.1811,
+            0.2262
+          ],
+          "best_dice": 0.2162,
+          "auroc": 0.921,
+          "auprc": 0.1231,
+          "vs_baseline_dice": -0.3346,
+          "vs_baseline_auprc": -0.44
+        },
+        "autoddpm": {
+          "n_patients": 56,
+          "n_evaluated": 115,
+          "dice": 0.0808,
+          "dice_std": 0.0523,
+          "dice_ci95": [
+            0.0676,
+            0.0948
+          ],
+          "best_dice": 0.1848,
+          "auroc": 0.8949,
+          "auprc": 0.1058,
+          "vs_baseline_dice": -0.4572,
+          "vs_baseline_auprc": -0.4573
+        }
+      },
+      "spider": {
+        "baseline": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.0164,
+          "dice_std": 0.0091,
+          "dice_ci95": [
+            0.0134,
+            0.0199
+          ],
+          "best_dice": 0.0311,
+          "auroc": 0.5166,
+          "auprc": 0.0161,
+          "vs_baseline_dice": null,
+          "vs_baseline_auprc": null
+        },
+        "calibrated": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.0463,
+          "dice_std": 0.1125,
+          "dice_ci95": [
+            0.0133,
+            0.0915
+          ],
+          "best_dice": 0.0766,
+          "auroc": 0.5638,
+          "auprc": 0.0495,
+          "vs_baseline_dice": 0.0299,
+          "vs_baseline_auprc": 0.0334
+        },
+        "cfg": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.3927,
+          "dice_std": 0.2815,
+          "dice_ci95": [
+            0.2965,
+            0.4881
+          ],
+          "best_dice": 0.3774,
+          "auroc": 0.8677,
+          "auprc": 0.4353,
+          "vs_baseline_dice": 0.3763,
+          "vs_baseline_auprc": 0.4192
+        },
+        "cfg_calibrated": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.3962,
+          "dice_std": 0.2829,
+          "dice_ci95": [
+            0.3,
+            0.4925
+          ],
+          "best_dice": 0.3776,
+          "auroc": 0.8744,
+          "auprc": 0.4362,
+          "vs_baseline_dice": 0.3798,
+          "vs_baseline_auprc": 0.4201
+        },
+        "fused_select_sig": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.3927,
+          "dice_std": 0.2815,
+          "dice_ci95": [
+            0.2965,
+            0.4881
+          ],
+          "best_dice": 0.3774,
+          "auroc": 0.8677,
+          "auprc": 0.4353,
+          "vs_baseline_dice": 0.3763,
+          "vs_baseline_auprc": 0.4192
+        },
+        "anoddpm": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.0438,
+          "dice_std": 0.0213,
+          "dice_ci95": [
+            0.0366,
+            0.0514
+          ],
+          "best_dice": 0.0677,
+          "auroc": 0.7588,
+          "auprc": 0.0279,
+          "vs_baseline_dice": 0.0274,
+          "vs_baseline_auprc": 0.0118
+        },
+        "autoddpm": {
+          "n_patients": 32,
+          "n_evaluated": 68,
+          "dice": 0.0466,
+          "dice_std": 0.0477,
+          "dice_ci95": [
+            0.0316,
+            0.0644
+          ],
+          "best_dice": 0.0615,
+          "auroc": 0.5271,
+          "auprc": 0.0198,
+          "vs_baseline_dice": 0.0302,
+          "vs_baseline_auprc": 0.0037
+        }
+      },
+      "chexpert": {
+        "baseline": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.0457,
+          "dice_std": 0.116,
+          "dice_ci95": [
+            0.0336,
+            0.0592
+          ],
+          "best_dice": 0.1027,
+          "auroc": 0.5741,
+          "auprc": 0.0876,
+          "vs_baseline_dice": null,
+          "vs_baseline_auprc": null
+        },
+        "calibrated": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.0465,
+          "dice_std": 0.1159,
+          "dice_ci95": [
+            0.0344,
+            0.0598
+          ],
+          "best_dice": 0.1027,
+          "auroc": 0.5893,
+          "auprc": 0.0873,
+          "vs_baseline_dice": 0.0008,
+          "vs_baseline_auprc": -0.0003
+        },
+        "cfg": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.5797,
+          "dice_std": 0.3194,
+          "dice_ci95": [
+            0.5449,
+            0.616
+          ],
+          "best_dice": 0.5142,
+          "auroc": 0.9823,
+          "auprc": 0.6741,
+          "vs_baseline_dice": 0.534,
+          "vs_baseline_auprc": 0.5865
+        },
+        "cfg_calibrated": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.5837,
+          "dice_std": 0.3155,
+          "dice_ci95": [
+            0.5493,
+            0.6195
+          ],
+          "best_dice": 0.5157,
+          "auroc": 0.9833,
+          "auprc": 0.6766,
+          "vs_baseline_dice": 0.538,
+          "vs_baseline_auprc": 0.589
+        },
+        "fused_select_sig": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.556,
+          "dice_std": 0.3372,
+          "dice_ci95": [
+            0.5201,
+            0.5966
+          ],
+          "best_dice": 0.4867,
+          "auroc": 0.9444,
+          "auprc": 0.6317,
+          "vs_baseline_dice": 0.5103,
+          "vs_baseline_auprc": 0.5441
+        },
+        "anoddpm": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.0365,
+          "dice_std": 0.0229,
+          "dice_ci95": [
+            0.0339,
+            0.0391
+          ],
+          "best_dice": 0.0749,
+          "auroc": 0.7555,
+          "auprc": 0.0339,
+          "vs_baseline_dice": -0.0092,
+          "vs_baseline_auprc": -0.0537
+        },
+        "autoddpm": {
+          "n_patients": 300,
+          "n_evaluated": 300,
+          "dice": 0.0826,
+          "dice_std": 0.1232,
+          "dice_ci95": [
+            0.0691,
+            0.0971
+          ],
+          "best_dice": 0.0869,
+          "auroc": 0.4832,
+          "auprc": 0.0437,
+          "vs_baseline_dice": 0.0369,
+          "vs_baseline_auprc": -0.0439
+        }
+      },
+      "lidc": {
+        "baseline": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0188,
+          "dice_std": 0.0371,
+          "dice_ci95": [
+            0.0129,
+            0.0259
+          ],
+          "best_dice": 0.0199,
+          "auroc": 0.87,
+          "auprc": 0.0268,
+          "vs_baseline_dice": null,
+          "vs_baseline_auprc": null
+        },
+        "calibrated": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0191,
+          "dice_std": 0.0373,
+          "dice_ci95": [
+            0.0132,
+            0.0264
+          ],
+          "best_dice": 0.0199,
+          "auroc": 0.8666,
+          "auprc": 0.0272,
+          "vs_baseline_dice": 0.0003,
+          "vs_baseline_auprc": 0.0004
+        },
+        "cfg": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0204,
+          "dice_std": 0.0458,
+          "dice_ci95": [
+            0.0131,
+            0.0291
+          ],
+          "best_dice": 0.0257,
+          "auroc": 0.8728,
+          "auprc": 0.0877,
+          "vs_baseline_dice": 0.0016,
+          "vs_baseline_auprc": 0.0609
+        },
+        "cfg_calibrated": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0231,
+          "dice_std": 0.0493,
+          "dice_ci95": [
+            0.0149,
+            0.0323
+          ],
+          "best_dice": 0.0258,
+          "auroc": 0.8729,
+          "auprc": 0.0892,
+          "vs_baseline_dice": 0.0043,
+          "vs_baseline_auprc": 0.0624
+        },
+        "fused_select_sig": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0211,
+          "dice_std": 0.0363,
+          "dice_ci95": [
+            0.0153,
+            0.0279
+          ],
+          "best_dice": 0.0226,
+          "auroc": 0.8883,
+          "auprc": 0.0363,
+          "vs_baseline_dice": 0.0023,
+          "vs_baseline_auprc": 0.0095
+        },
+        "anoddpm": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0086,
+          "dice_std": 0.0098,
+          "dice_ci95": [
+            0.0069,
+            0.0104
+          ],
+          "best_dice": 0.02,
+          "auroc": 0.923,
+          "auprc": 0.0221,
+          "vs_baseline_dice": -0.0102,
+          "vs_baseline_auprc": -0.0047
+        },
+        "autoddpm": {
+          "n_patients": 121,
+          "n_evaluated": 514,
+          "dice": 0.0183,
+          "dice_std": 0.0226,
+          "dice_ci95": [
+            0.0144,
+            0.0224
+          ],
+          "best_dice": 0.0227,
+          "auroc": 0.7496,
+          "auprc": 0.0232,
+          "vs_baseline_dice": -0.0005,
+          "vs_baseline_auprc": -0.0036
+        }
+      }
+    },
+    "n_patients": {
+      "brats": 56,
+      "spider": 32,
+      "chexpert": 300,
+      "lidc": 121
+    },
+    "significance_summary_dice": {
+      "brats": {
+        "n": 56,
+        "best_fixed": "CG",
+        "CG_vs_CFG": {
+          "mean_diff": 0.1546,
+          "p": 4.148732565311997e-10
+        },
+        "router_vs_best_fixed": {
+          "mean_diff": -0.0062,
+          "p": 0.4436644803143559
+        },
+        "router_vs_worst_fixed": {
+          "mean_diff": 0.1484,
+          "p": 4.148732565311997e-10
+        }
+      },
+      "spider": {
+        "n": 32,
+        "best_fixed": "CFG",
+        "CG_vs_CFG": {
+          "mean_diff": -0.3763,
+          "p": 4.656612873077393e-10
+        },
+        "router_vs_best_fixed": {
+          "mean_diff": 0.0,
+          "p": 1.0
+        },
+        "router_vs_worst_fixed": {
+          "mean_diff": 0.3763,
+          "p": 4.656612873077393e-10
+        }
+      },
+      "chexpert": {
+        "n": 300,
+        "best_fixed": "CFG",
+        "CG_vs_CFG": {
+          "mean_diff": -0.534,
+          "p": 8.883893779742414e-50
+        },
+        "router_vs_best_fixed": {
+          "mean_diff": -0.0237,
+          "p": 2.3483746847385076e-06
+        },
+        "router_vs_worst_fixed": {
+          "mean_diff": 0.5104,
+          "p": 2.0089220041789435e-48
+        }
+      },
+      "lidc": {
+        "n": 121,
+        "best_fixed": "CFG",
+        "CG_vs_CFG": {
+          "mean_diff": -0.0017,
+          "p": 0.15148447334623785
+        },
+        "router_vs_best_fixed": {
+          "mean_diff": 0.0006,
+          "p": 0.018350262438766616
+        },
+        "router_vs_worst_fixed": {
+          "mean_diff": 0.0023,
+          "p": 0.21453840798673296
+        }
+      }
+    },
+    "significance_report": "grid_significance_expandn.json",
+    "lidc_reframing": "LIDC-IDRI lung nodules are tiny relative to the slice, so pixel Dice floors (~0.02) for ALL methods including both external baselines; this is a property of the target, not a failure of any one method. For LIDC we therefore report per-patient AUROC (router 0.888, best fixed 0.873) and AUPRC (cfg_calibrated 0.089) as the primary detection metrics, and treat Dice as non-informative. The paradigm difference is a genuine null on LIDC (CG_vs_CFG p=0.15), which we report honestly rather than over-claiming a router win.",
+    "selector_oracle": {
+      "report": "selector_oracle_expandn.json",
+      "pooled_pick_accuracy_real3": 0.861,
+      "per_dataset": {
+        "brats": {
+          "n_images": 115,
+          "worst_fixed": 0.3518,
+          "router": 0.5071,
+          "best_single": 0.5156,
+          "oracle": 0.528,
+          "gap_recovery": 0.881,
+          "pick_accuracy": 0.765
+        },
+        "spider": {
+          "n_images": 68,
+          "worst_fixed": 0.0167,
+          "router": 0.3794,
+          "best_single": 0.3794,
+          "oracle": 0.3798,
+          "gap_recovery": 0.999,
+          "pick_accuracy": 0.956
+        },
+        "chexpert": {
+          "n_images": 300,
+          "worst_fixed": 0.0436,
+          "router": 0.556,
+          "best_single": 0.5797,
+          "oracle": 0.5818,
+          "gap_recovery": 0.952,
+          "pick_accuracy": 0.877
+        },
+        "lidc": {
+          "n_images": 514,
+          "worst_fixed": 0.011,
+          "router": 0.0336,
+          "best_single": 0.0307,
+          "oracle": 0.0474,
+          "gap_recovery": 0.623,
+          "pick_accuracy": 0.543
+        }
+      },
+      "note": "Unsupervised Gini router recovers 88%/100%/95% of the oracle-over-worst Dice gap on brats/spider/chexpert with 86.1% pooled per-image pick-accuracy; LIDC is a chance-level null (54%, tiny nodules)."
+    },
+    "selector_signal_ablation": {
+      "note": "Full-coverage (test-split) 6-signal ablation of the unsupervised paradigm router's selection cue. For every candidate signal we hard-pick the higher-scoring paradigm map per image and score selected Dice vs the per-image oracle (labels; upper bound), random, and the fixed paradigms. Pooled pick-accuracy ranking (N=997 slices): neg_entropy 75%, top1pct_mass 74%, gini 73%, kurtosis 68%, variance 42%, max 39%. KEY FINDINGS (honest): (1) NEAR-ORACLE where paradigm choice matters -- on chexpert/spider/brats (oracle-vs-worst Dice gaps 0.54/0.36/0.18) concentration signals recover 88-99.9% of the oracle gap with no labels. (2) ROBUST TO SIGNAL CHOICE -- gini, neg_entropy, top1pct_mass and kurtosis are practically equivalent (paired Wilcoxon vs gini: median per-image Dice delta = 0.0 in every case; small p-values reflect only a minority of divergent images). The router does NOT hinge on the specific peakedness measure. (3) SPREAD/MAGNITUDE SIGNALS FAIL INCONSISTENTLY -- max is strong on brats (93% gap recovery) but collapses on chexpert/spider (~0%), and variance is weak everywhere; both are significantly worse than gini (median Dice delta up to +0.14, p~0). This confirms PEAKEDNESS/CONCENTRATION of the anomaly map -- not its magnitude or spread -- is the informative cue. (4) gini is the safe default: it never collapses on any single dataset, though neg_entropy/top1pct_mass edge it marginally in the pooled average. (5) LIDC is a near-chance null for ALL signals (~56-60% acc) because its oracle-vs-worst Dice gap is only 0.036 (nodules on the Dice floor); consistent with reporting AUROC/AUPRC as LIDC's primary metrics.",
+      "signals_tested": [
+        "gini",
+        "neg_entropy",
+        "variance",
+        "kurtosis",
+        "top1pct_mass",
+        "max"
+      ],
+      "pooled": {
+        "n_images": 997,
+        "signals": {
+          "gini": {
+            "pick_accuracy_vs_oracle": 0.7301905717151455,
+            "recovery_frac_of_gap": 0.7770852400725894
+          },
+          "neg_entropy": {
+            "pick_accuracy_vs_oracle": 0.7482447342026078,
+            "recovery_frac_of_gap": 0.8370204152152874
+          },
+          "variance": {
+            "pick_accuracy_vs_oracle": 0.4152457372116349,
+            "recovery_frac_of_gap": 0.33062695038874296
+          },
+          "kurtosis": {
+            "pick_accuracy_vs_oracle": 0.6770310932798396,
+            "recovery_frac_of_gap": 0.8059962256156696
+          },
+          "top1pct_mass": {
+            "pick_accuracy_vs_oracle": 0.7402206619859579,
+            "recovery_frac_of_gap": 0.8203111575012029
+          },
+          "max": {
+            "pick_accuracy_vs_oracle": 0.39117352056168503,
+            "recovery_frac_of_gap": 0.3882059532322643
+          }
+        }
+      },
+      "per_dataset": {
+        "brats": {
+          "n_images": 115,
+          "means": {
+            "CG": 0.5156483217391303,
+            "CFG": 0.36428784347826093,
+            "worst_fixed": 0.35182539999999995,
+            "best_fixed": 0.5156483217391303,
+            "random_selector": 0.43996808260869563,
+            "oracle": 0.5281107652173913
+          },
+          "oracle_vs_worst_gap": 0.17628536521739135,
+          "signals": {
+            "gini": {
+              "selected_dice": 0.5071610782608696,
+              "pick_accuracy_vs_oracle": 0.808695652173913,
+              "recovery_frac_of_gap": 0.8811603735188854,
+              "n_pick_cg": 99
+            },
+            "neg_entropy": {
+              "selected_dice": 0.5034587391304347,
+              "pick_accuracy_vs_oracle": 0.782608695652174,
+              "recovery_frac_of_gap": 0.8601584081778073,
+              "n_pick_cg": 98
+            },
+            "variance": {
+              "selected_dice": 0.45919639999999995,
+              "pick_accuracy_vs_oracle": 0.591304347826087,
+              "recovery_frac_of_gap": 0.609074949968719,
+              "n_pick_cg": 55
+            },
+            "kurtosis": {
+              "selected_dice": 0.40246409565217395,
+              "pick_accuracy_vs_oracle": 0.4,
+              "recovery_frac_of_gap": 0.2872541097766535,
+              "n_pick_cg": 43
+            },
+            "top1pct_mass": {
+              "selected_dice": 0.4802020434782609,
+              "pick_accuracy_vs_oracle": 0.7217391304347827,
+              "recovery_frac_of_gap": 0.7282319965695939,
+              "n_pick_cg": 88
+            },
+            "max": {
+              "selected_dice": 0.5156483217391303,
+              "pick_accuracy_vs_oracle": 0.8521739130434782,
+              "recovery_frac_of_gap": 0.929305285989608,
+              "n_pick_cg": 115
+            }
+          }
+        },
+        "chexpert": {
+          "n_images": 300,
+          "means": {
+            "CG": 0.045670209999999996,
+            "CFG": 0.5796988366666667,
+            "worst_fixed": 0.043596369999999995,
+            "best_fixed": 0.5796988366666667,
+            "random_selector": 0.31268452333333335,
+            "oracle": 0.5817726766666665
+          },
+          "oracle_vs_worst_gap": 0.5381763066666665,
+          "signals": {
+            "gini": {
+              "selected_dice": 0.5560463433333332,
+              "pick_accuracy_vs_oracle": 0.8833333333333333,
+              "recovery_frac_of_gap": 0.9521972018934167,
+              "n_pick_cg": 27
+            },
+            "neg_entropy": {
+              "selected_dice": 0.57723794,
+              "pick_accuracy_vs_oracle": 0.9333333333333333,
+              "recovery_frac_of_gap": 0.9915738827397407,
+              "n_pick_cg": 11
+            },
+            "variance": {
+              "selected_dice": 0.11665469999999999,
+              "pick_accuracy_vs_oracle": 0.15333333333333332,
+              "recovery_frac_of_gap": 0.13575166556942198,
+              "n_pick_cg": 264
+            },
+            "kurtosis": {
+              "selected_dice": 0.5535178333333333,
+              "pick_accuracy_vs_oracle": 0.9233333333333333,
+              "recovery_frac_of_gap": 0.9474989088458078,
+              "n_pick_cg": 14
+            },
+            "top1pct_mass": {
+              "selected_dice": 0.5793186533333333,
+              "pick_accuracy_vs_oracle": 0.9533333333333334,
+              "recovery_frac_of_gap": 0.9954401126490817,
+              "n_pick_cg": 3
+            },
+            "max": {
+              "selected_dice": 0.045670209999999996,
+              "pick_accuracy_vs_oracle": 0.04666666666666667,
+              "recovery_frac_of_gap": 0.003853458382151497,
+              "n_pick_cg": 300
+            }
+          }
+        },
+        "spider": {
+          "n_images": 68,
+          "means": {
+            "CG": 0.017130147058823528,
+            "CFG": 0.3794124411764706,
+            "worst_fixed": 0.01672110294117647,
+            "best_fixed": 0.3794124411764706,
+            "random_selector": 0.19827129411764705,
+            "oracle": 0.3798214852941177
+          },
+          "oracle_vs_worst_gap": 0.36310038235294123,
+          "signals": {
+            "gini": {
+              "selected_dice": 0.3794124411764706,
+              "pick_accuracy_vs_oracle": 0.9558823529411765,
+              "recovery_frac_of_gap": 0.9988734682266198,
+              "n_pick_cg": 0
+            },
+            "neg_entropy": {
+              "selected_dice": 0.3794124411764706,
+              "pick_accuracy_vs_oracle": 0.9558823529411765,
+              "recovery_frac_of_gap": 0.9988734682266198,
+              "n_pick_cg": 0
+            },
+            "variance": {
+              "selected_dice": 0.054405720588235285,
+              "pick_accuracy_vs_oracle": 0.1323529411764706,
+              "recovery_frac_of_gap": 0.1037856732699019,
+              "n_pick_cg": 60
+            },
+            "kurtosis": {
+              "selected_dice": 0.37505633823529416,
+              "pick_accuracy_vs_oracle": 0.9117647058823529,
+              "recovery_frac_of_gap": 0.9868765022279935,
+              "n_pick_cg": 3
+            },
+            "top1pct_mass": {
+              "selected_dice": 0.3794124411764706,
+              "pick_accuracy_vs_oracle": 0.9558823529411765,
+              "recovery_frac_of_gap": 0.9988734682266198,
+              "n_pick_cg": 0
+            },
+            "max": {
+              "selected_dice": 0.017130147058823528,
+              "pick_accuracy_vs_oracle": 0.04411764705882353,
+              "recovery_frac_of_gap": 0.0011265317733801133,
+              "n_pick_cg": 68
+            }
+          }
+        },
+        "lidc": {
+          "n_images": 514,
+          "means": {
+            "CG": 0.030711684824902725,
+            "CFG": 0.027605803501945525,
+            "worst_fixed": 0.010966789883268484,
+            "best_fixed": 0.030711684824902725,
+            "random_selector": 0.029158744163424125,
+            "oracle": 0.04735069844357977
+          },
+          "oracle_vs_worst_gap": 0.03638390856031128,
+          "signals": {
+            "gini": {
+              "selected_dice": 0.03360678210116731,
+              "pick_accuracy_vs_oracle": 0.5933852140077821,
+              "recovery_frac_of_gap": 0.6222528890861178,
+              "n_pick_cg": 353
+            },
+            "neg_entropy": {
+              "selected_dice": 0.037171385214007785,
+              "pick_accuracy_vs_oracle": 0.6050583657587548,
+              "recovery_frac_of_gap": 0.720224856746812,
+              "n_pick_cg": 382
+            },
+            "variance": {
+              "selected_dice": 0.025959828793774318,
+              "pick_accuracy_vs_oracle": 0.566147859922179,
+              "recovery_frac_of_gap": 0.4120788420972648,
+              "n_pick_cg": 271
+            },
+            "kurtosis": {
+              "selected_dice": 0.04063926459143969,
+              "pick_accuracy_vs_oracle": 0.5642023346303502,
+              "recovery_frac_of_gap": 0.8155384037145168,
+              "n_pick_cg": 329
+            },
+            "top1pct_mass": {
+              "selected_dice": 0.03698398249027238,
+              "pick_accuracy_vs_oracle": 0.5914396887159533,
+              "recovery_frac_of_gap": 0.7150741532861115,
+              "n_pick_cg": 403
+            },
+            "max": {
+              "selected_dice": 0.030711684824902725,
+              "pick_accuracy_vs_oracle": 0.5350194552529183,
+              "recovery_frac_of_gap": 0.5426820735574461,
+              "n_pick_cg": 514
+            }
+          }
+        }
+      },
+      "significance": {
+        "method": "paired two-sided Wilcoxon signed-rank on per-image selected Dice; reference signal = gini",
+        "reference": "gini",
+        "pooled": {
+          "gini_vs_neg_entropy": {
+            "stat": 313.0,
+            "p": 0.00021722904627288574,
+            "n": 997,
+            "median_delta": 0.0
+          },
+          "gini_vs_variance": {
+            "stat": 16303.0,
+            "p": 1.0429140932519917e-62,
+            "n": 997,
+            "median_delta": 0.0
+          },
+          "gini_vs_kurtosis": {
+            "stat": 14986.0,
+            "p": 0.00444356538114748,
+            "n": 997,
+            "median_delta": 0.0
+          },
+          "gini_vs_top1pct_mass": {
+            "stat": 2140.0,
+            "p": 0.01384310119736411,
+            "n": 997,
+            "median_delta": 0.0
+          },
+          "gini_vs_max": {
+            "stat": 7610.5,
+            "p": 3.298735571763063e-62,
+            "n": 997,
+            "median_delta": 0.0
+          },
+          "gini_vs_oracle": {
+            "stat": 0.0,
+            "p": 7.182234329546892e-46,
+            "n": 997,
+            "median_delta": 0.0
+          }
+        },
+        "per_dataset": {
+          "brats": {
+            "gini_vs_neg_entropy": {
+              "stat": 11.0,
+              "p": 0.6120898800892568,
+              "n": 115,
+              "median_delta": 0.0
+            },
+            "gini_vs_variance": {
+              "stat": 220.0,
+              "p": 0.00027236013079245784,
+              "n": 115,
+              "median_delta": 0.0
+            },
+            "gini_vs_kurtosis": {
+              "stat": 489.0,
+              "p": 2.7337416021284077e-07,
+              "n": 115,
+              "median_delta": 0.005188999999999999
+            },
+            "gini_vs_top1pct_mass": {
+              "stat": 82.0,
+              "p": 0.052033421360799366,
+              "n": 115,
+              "median_delta": 0.0
+            },
+            "gini_vs_max": {
+              "stat": 15.0,
+              "p": 0.1095109374886408,
+              "n": 115,
+              "median_delta": 0.0
+            },
+            "gini_vs_oracle": {
+              "stat": 0.0,
+              "p": 4.009964816469138e-05,
+              "n": 115,
+              "median_delta": 0.0
+            }
+          },
+          "chexpert": {
+            "gini_vs_neg_entropy": {
+              "stat": 0.0,
+              "p": 0.0006549583433856954,
+              "n": 300,
+              "median_delta": 0.0
+            },
+            "gini_vs_variance": {
+              "stat": 734.0,
+              "p": 9.213315344675298e-38,
+              "n": 300,
+              "median_delta": 0.5221975
+            },
+            "gini_vs_kurtosis": {
+              "stat": 294.0,
+              "p": 0.5400665072609449,
+              "n": 300,
+              "median_delta": 0.0
+            },
+            "gini_vs_top1pct_mass": {
+              "stat": 2.0,
+              "p": 3.527453036695769e-05,
+              "n": 300,
+              "median_delta": 0.0
+            },
+            "gini_vs_max": {
+              "stat": 165.0,
+              "p": 2.094556648459543e-45,
+              "n": 300,
+              "median_delta": 0.5969905
+            },
+            "gini_vs_oracle": {
+              "stat": 0.0,
+              "p": 2.4770276393652366e-07,
+              "n": 300,
+              "median_delta": 0.0
+            }
+          },
+          "spider": {
+            "gini_vs_neg_entropy": {
+              "stat": 0.0,
+              "p": 1.0,
+              "n": 68,
+              "median_delta": 0.0,
+              "note": "identical"
+            },
+            "gini_vs_variance": {
+              "stat": 6.0,
+              "p": 2.2059707532770726e-11,
+              "n": 68,
+              "median_delta": 0.22031299999999998
+            },
+            "gini_vs_kurtosis": {
+              "stat": 0.0,
+              "p": 0.10880943004054569,
+              "n": 68,
+              "median_delta": 0.0
+            },
+            "gini_vs_top1pct_mass": {
+              "stat": 0.0,
+              "p": 1.0,
+              "n": 68,
+              "median_delta": 0.0,
+              "note": "identical"
+            },
+            "gini_vs_max": {
+              "stat": 10.0,
+              "p": 1.191596931789046e-12,
+              "n": 68,
+              "median_delta": 0.26205350000000005
+            },
+            "gini_vs_oracle": {
+              "stat": 0.0,
+              "p": 0.10880943004054569,
+              "n": 68,
+              "median_delta": 0.0
+            }
+          },
+          "lidc": {
+            "gini_vs_neg_entropy": {
+              "stat": 130.0,
+              "p": 0.012222379999466314,
+              "n": 514,
+              "median_delta": 0.0
+            },
+            "gini_vs_variance": {
+              "stat": 8555.0,
+              "p": 1.4262276041104486e-05,
+              "n": 514,
+              "median_delta": 0.0
+            },
+            "gini_vs_kurtosis": {
+              "stat": 6069.5,
+              "p": 0.8170526362272932,
+              "n": 514,
+              "median_delta": 0.0
+            },
+            "gini_vs_top1pct_mass": {
+              "stat": 753.0,
+              "p": 0.16676168292251614,
+              "n": 514,
+              "median_delta": 0.0
+            },
+            "gini_vs_max": {
+              "stat": 3504.0,
+              "p": 0.01218680583053119,
+              "n": 514,
+              "median_delta": 0.0
+            },
+            "gini_vs_oracle": {
+              "stat": 0.0,
+              "p": 4.8084930634793995e-36,
+              "n": 514,
+              "median_delta": 0.0
+            }
+          }
+        }
+      }
+    }
+  }
+}

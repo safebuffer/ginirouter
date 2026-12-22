@@ -1,0 +1,33 @@
+{
+  "dataset": "brats",
+  "eval_split": "val",
+  "eval_tag": "baseline_L400",
+  "image_size": 256,
+  "sampler": "ddim",
+  "ddim_eta": 0.0,
+  "noise_level": 400,
+  "multi_noise_levels": [
+    400
+  ],
+  "multi_noise_fuse": null,
+  "calibrate": "none",
+  "guidance_source": "classifier",
+  "classifier_scale": 100.0,
+  "uncertainty_guidance": false,
+  "n_consensus": 1,
+  "postproc": {
+    "brain_mask": true,
+    "brain_erode": 0,
+    "smooth": 0,
+    "norm": "minmax",
+    "pct": 99.0
+  },
+  "size_bins": [
+    200,
+    1000
+  ],
+  "eval_stride": 64,
+  "n_eval": 12,
+  "eval_real_pathology": false,
+  "seed": 0
+}

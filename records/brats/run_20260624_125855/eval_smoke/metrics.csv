@@ -1,0 +1,3 @@
+idx,stem,pixel_auroc,auprc,dice,best_dice,auroc_brain,auprc_brain,pixel_auroc_consensus,auprc_consensus,dice_consensus,best_dice_consensus,anomaly_area_gt,recon_mse
+0,BraTS20_Training_004_054,0.9056,0.0002,0.0004,0.0006,0.9056,0.0002,nan,nan,nan,nan,2,0.000237
+1,BraTS20_Training_004_056,0.9947,0.4593,0.0309,0.2135,0.9947,0.4593,nan,nan,nan,nan,134,0.000255

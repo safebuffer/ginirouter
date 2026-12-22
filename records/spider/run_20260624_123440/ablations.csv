@@ -1,0 +1,2 @@
+config,patient_dice_mean,patient_dice_std,patient_best_dice_mean,patient_auroc_brain_mean,patient_auprc_brain_mean,patient_auroc_mean,patient_auprc_mean,n_patients,mean_dice,mean_best_dice,mean_pixel_auroc,mean_auprc
+fused_select_sig,0.3927,0.2815,0.3774,0.8677,0.4353,0.8677,0.4353,32,0.3794,0.3678,0.8609,0.4204

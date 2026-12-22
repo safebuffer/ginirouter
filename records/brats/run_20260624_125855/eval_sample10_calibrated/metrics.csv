@@ -1,0 +1,11 @@
+idx,stem,pixel_auroc,auprc,dice,best_dice,auroc_brain,auprc_brain,pixel_auroc_consensus,auprc_consensus,dice_consensus,best_dice_consensus,anomaly_area_gt,recon_mse,weak_label,image_score
+0,BraTS20_Training_004_054,0.9053,0.0002,0.0005,0.0006,0.9053,0.0002,nan,nan,nan,nan,2,0.000237,1,0.016567
+16,BraTS20_Training_004_086,0.9643,0.6146,0.5752,0.6183,0.9643,0.6146,nan,nan,nan,nan,2751,0.001266,1,0.033680
+32,BraTS20_Training_004_118,0.9993,0.3866,0.5604,0.1087,0.9993,0.3866,nan,nan,nan,nan,58,0.000228,1,0.005130
+48,BraTS20_Training_013_084,0.9741,0.3927,0.4572,0.5309,0.9741,0.3927,nan,nan,nan,nan,1616,0.004614,1,0.060574
+64,BraTS20_Training_013_116,0.9972,0.0185,0.0058,0.0079,0.9972,0.0185,nan,nan,nan,nan,4,0.000038,1,0.003351
+80,BraTS20_Training_014_056,0.9840,0.7293,0.6828,0.7100,0.9840,0.7293,nan,nan,nan,nan,2372,0.004971,1,0.077083
+96,BraTS20_Training_014_088,0.8981,0.0010,0.0010,0.0031,0.8981,0.0010,nan,nan,nan,nan,14,0.000343,1,0.016341
+112,BraTS20_Training_016_086,0.9779,0.5415,0.6287,0.6471,0.9779,0.5415,nan,nan,nan,nan,2907,0.005065,1,0.075612
+128,BraTS20_Training_016_118,0.9764,0.4695,0.4061,0.5109,0.9764,0.4695,nan,nan,nan,nan,925,0.002245,1,0.029834
+144,BraTS20_Training_017_054,0.9899,0.6864,0.6082,0.6780,0.9899,0.6864,nan,nan,nan,nan,1115,0.003340,1,0.051929

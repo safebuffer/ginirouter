@@ -1,0 +1,32 @@
+{
+  "dataset": "brats",
+  "eval_split": "test",
+  "eval_tag": "smoke",
+  "image_size": 256,
+  "sampler": "ddim",
+  "ddim_eta": 0.0,
+  "noise_level": 500,
+  "multi_noise_levels": [
+    500
+  ],
+  "multi_noise_fuse": null,
+  "calibrate": "none",
+  "guidance_source": "classifier",
+  "classifier_scale": 100.0,
+  "uncertainty_guidance": false,
+  "n_consensus": 1,
+  "postproc": {
+    "brain_mask": false,
+    "brain_erode": 0,
+    "smooth": 0,
+    "norm": "minmax",
+    "pct": 99.0
+  },
+  "size_bins": [
+    200,
+    1000
+  ],
+  "eval_stride": 1,
+  "n_eval": 2,
+  "seed": 0
+}

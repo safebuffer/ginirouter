@@ -1,0 +1,115 @@
+{
+  "summary": {
+    "n_evaluated": 2,
+    "eval_split": "test",
+    "n_patients": 1,
+    "calibrate": "none",
+    "noise_levels": [
+      500
+    ],
+    "multi_noise_fuse": null,
+    "patient_dice_mean": 0.015693757341752164,
+    "patient_dice_std": 0.0,
+    "patient_best_dice_mean": 0.10701994403674045,
+    "patient_best_dice_std": 0.0,
+    "patient_auroc_mean": 0.9501758297155566,
+    "patient_auroc_std": 0.0,
+    "patient_auprc_mean": 0.2297623275222442,
+    "patient_auprc_std": 0.0,
+    "patient_auroc_brain_mean": 0.9501758297155566,
+    "patient_auroc_brain_std": 0.0,
+    "patient_auprc_brain_mean": 0.2297623275222442,
+    "patient_auprc_brain_std": 0.0,
+    "patient_dice_ci95": [
+      0.015693757341752164,
+      0.015693757341752164
+    ],
+    "patient_auroc_brain_ci95": [
+      0.9501758297155566,
+      0.9501758297155566
+    ],
+    "size_bins": [
+      200,
+      1000
+    ],
+    "size_stratified": {
+      "small": {
+        "dice_mean": 0.015693757341752164,
+        "dice_std": 0.0,
+        "best_dice_mean": 0.10701994403674045,
+        "n_patients": 1,
+        "n_slices": 2
+      },
+      "medium": {
+        "dice_mean": null,
+        "dice_std": null,
+        "best_dice_mean": null,
+        "n_patients": 0,
+        "n_slices": 0
+      },
+      "large": {
+        "dice_mean": null,
+        "dice_std": null,
+        "best_dice_mean": null,
+        "n_patients": 0,
+        "n_slices": 0
+      }
+    },
+    "mean_auroc_brain": 0.9501758297155566,
+    "mean_auprc_brain": 0.2297623275222442,
+    "n_consensus": 1,
+    "guidance_source": "classifier",
+    "uncertainty_guidance": false,
+    "consensus_agg": null,
+    "consensus_combine": null,
+    "mean_pixel_auroc": 0.9501758297155566,
+    "median_pixel_auroc": 0.9501758297155566,
+    "mean_auprc": 0.2297623275222442,
+    "mean_dice": 0.015693757341752164,
+    "mean_best_dice": 0.10701994403674045,
+    "mean_pixel_auroc_consensus": null,
+    "median_pixel_auroc_consensus": null,
+    "mean_auprc_consensus": null,
+    "mean_dice_consensus": null,
+    "mean_best_dice_consensus": null,
+    "noise_level": 500,
+    "classifier_scale": 100.0,
+    "eval_seconds": 536.0
+  },
+  "per_sample": [
+    {
+      "idx": 0,
+      "stem": "BraTS20_Training_004_054",
+      "patient": "BraTS20_Training_004",
+      "pixel_auroc": 0.9056367687002167,
+      "auprc": 0.00023962200825914466,
+      "dice": 0.00044777790216052836,
+      "best_dice": 0.0005665722379603399,
+      "auroc_brain": 0.9056367687002167,
+      "auprc_brain": 0.00023962200825914466,
+      "pixel_auroc_consensus": NaN,
+      "auprc_consensus": NaN,
+      "dice_consensus": NaN,
+      "best_dice_consensus": NaN,
+      "anomaly_area_gt": 2,
+      "recon_mse": 0.00023705112107563764
+    },
+    {
+      "idx": 1,
+      "stem": "BraTS20_Training_004_056",
+      "patient": "BraTS20_Training_004",
+      "pixel_auroc": 0.9947148907308965,
+      "auprc": 0.45928503303622925,
+      "dice": 0.0309397367813438,
+      "best_dice": 0.21347331583552057,
+      "auroc_brain": 0.9947148907308965,
+      "auprc_brain": 0.45928503303622925,
+      "pixel_auroc_consensus": NaN,
+      "auprc_consensus": NaN,
+      "dice_consensus": NaN,
+      "best_dice_consensus": NaN,
+      "anomaly_area_gt": 134,
+      "recon_mse": 0.0002551768848206848
+    }
+  ]
+}

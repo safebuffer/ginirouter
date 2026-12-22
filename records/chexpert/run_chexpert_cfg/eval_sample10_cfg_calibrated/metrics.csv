@@ -1,0 +1,11 @@
+idx,stem,pixel_auroc,auprc,dice,best_dice,auroc_brain,auprc_brain,pixel_auroc_consensus,auprc_consensus,dice_consensus,best_dice_consensus,anomaly_area_gt,recon_mse,weak_label,image_score
+0,healthy_train_patient00010_study1_view1_frontal,1.0000,0.9951,0.9548,0.6511,1.0000,0.9951,nan,nan,nan,nan,487,0.001013,1,0.012170
+8,healthy_train_patient00107_study1_view1_frontal,0.9971,0.4469,0.2465,0.3708,0.9971,0.4469,nan,nan,nan,nan,237,0.000907,1,0.014551
+16,healthy_train_patient00173_study1_view1_frontal,0.9978,0.5016,0.6857,0.5270,0.9978,0.5016,nan,nan,nan,nan,361,0.001589,1,0.010852
+24,healthy_train_patient00336_study1_view1_frontal,1.0000,1.0000,0.9859,0.3907,1.0000,1.0000,nan,nan,nan,nan,245,0.001591,1,0.013046
+32,healthy_train_patient00485_study2_view1_frontal,0.9965,0.3702,0.2467,0.4548,0.9965,0.3702,nan,nan,nan,nan,297,0.000793,1,0.011531
+40,healthy_train_patient00504_study5_view1_frontal,0.9993,0.7947,0.8194,0.5440,0.9993,0.7947,nan,nan,nan,nan,377,0.000709,1,0.010414
+48,healthy_train_patient00616_study2_view1_frontal,0.9973,0.8579,0.8852,0.7497,0.9973,0.8579,nan,nan,nan,nan,629,0.000917,1,0.012425
+56,healthy_train_patient00636_study1_view1_frontal,0.9991,0.5785,0.7775,0.3513,0.9991,0.5785,nan,nan,nan,nan,215,0.001549,1,0.011203
+64,healthy_train_patient00743_study1_view1_frontal,0.9903,0.5736,0.4257,0.5410,0.9903,0.5736,nan,nan,nan,nan,503,0.000575,1,0.010881
+72,healthy_train_patient00792_study1_view1_frontal,0.9989,0.9391,0.8061,0.7342,0.9989,0.9391,nan,nan,nan,nan,601,0.001185,1,0.012427

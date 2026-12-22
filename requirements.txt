@@ -1,0 +1,22 @@
+# Install PyTorch and torchvision first, from https://pytorch.org for your CUDA
+# (or MPS / CPU) setup. They are not pinned here because the right wheel depends
+# on the machine.
+
+# pylidc imports pkg_resources, which setuptools removed in version 81.
+setuptools<81
+
+numpy
+scipy
+pandas
+matplotlib
+Pillow
+blobfile
+tqdm
+scikit-learn
+
+# dataset download and preprocessing
+kaggle        # BraTS 2020 and SPIDER (needs a Kaggle API token)
+nibabel       # BraTS NIfTI volumes
+pydicom
+pylidc        # LIDC-IDRI nodule annotations
+idc-index     # LIDC-IDRI CT series from NCI Imaging Data Commons
