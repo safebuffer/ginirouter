@@ -28,23 +28,6 @@ Diffusion anomaly detectors reconstruct a healthy version of the input and flag 
 
 GiniRoute runs both branches and keeps, for each image, the anomaly map whose mass is more concentrated, measured by the Gini coefficient over the image foreground. A real lesion gives a peaked map; a failed reconstruction spreads error everywhere. The rule needs no labels, no validation set and no tuning.
 
-## Results
-
-Patient-level Dice on the held-out test splits:
-
-| | BraTS | SPIDER | CheXpert | LIDC-IDRI |
-| --- | ---: | ---: | ---: | ---: |
-| | brain MRI | spine MRI | chest X-ray | lung CT |
-| CG | **0.538** | 0.016 | 0.046 | 0.019 |
-| CFG | 0.383 | **0.393** | **0.580** | 0.020 |
-| GiniRoute | 0.532 | **0.393** | 0.556 | 0.021 |
-| AnoDDPM | 0.203 | 0.044 | 0.037 | 0.009 |
-| AutoDDPM | 0.081 | 0.047 | 0.083 | 0.018 |
-
-GiniRoute stays within 0.03 Dice of whichever paradigm is better, without being told which one that is. It picks the better map for 81%, 96% and 88% of images on brain MRI, spine MRI and chest X-ray. On lung CT neither paradigm detects the nodules, so there is nothing to choose between.
-
-SPIDER and CheXpert use synthetic lesions; BraTS and LIDC-IDRI use real masks. The paper has the confidence intervals, paired tests and the full set of analyses.
-
 ## Model weights
 
 Checkpoints are not stored in git. To re-evaluate the reported runs, put each run's `diffusion/ckpt/` and `classifier/ckpt/` under `results/<run_name>/`, using the run names from `records/`.
